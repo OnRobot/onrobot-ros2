@@ -3,6 +3,9 @@
 Use realtime control on 2FG7, 2FG14, RG2 and RG6 for streaming position or
 velocity. First complete [commissioning](hardware-commissioning.md).
 
+For RG2-FT position, angular velocity and closing force after contact, use
+the [RG2-FT guide](../onrobot_rg2ft/README.md#control-the-gripper).
+
 The [realtime setup commands](../GETTING_STARTED.md#5-use-realtime-position-and-velocity-control)
 include a 200 Hz USB/RTU example with all three rates specified:
 `realtime_update_rate_hz`, `controller_manager_update_rate_hz` and
@@ -17,12 +20,13 @@ publishing a message again does not mean a new hardware sample was received.
 | Force approach | Positive closing target in N, with position or velocity approach | No measured-force regulation |
 
 The [RViz panel reference](../onrobot_gripper_rviz_plugins/README.md) explains
-Open, Close, Send target and the held joystick. The realtime-position force
-target is positive, captured when each operation starts, and included in every
-refreshed 2FG position or velocity command. Its
+Open, Close, Send target and the held joystick. Set a positive force target
+before starting a realtime-position operation. The panel keeps that target
+for the operation and includes it in each refreshed 2FG position or velocity
+command. Its
 [2FG force controls](../onrobot_gripper_rviz_plugins/README.md#2fg-closing-force-grip)
 cover contact hold and explicit release. Check
-`realtime_force_control_available`; the Isaac joint bridge does not implement
+`realtime_force_control_available`; the 2FG Isaac joint bridge does not implement
 force regulation. The fake backend simulates movement without object contact
 or measured force.
 

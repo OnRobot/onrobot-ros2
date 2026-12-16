@@ -7,6 +7,7 @@
 #include <utility>
 
 #include <QFrame>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -40,8 +41,13 @@ double messageAgeSeconds(
          static_cast<double>(i_message.sample_age.nanosec) * 1.0e-9;
 }
 
-bool supportsMeasuredForce(const std::string &i_model) {
-  return i_model == "2fg7" || i_model == "2fg14";
+bool supportsMeasuredForce(
+    const onrobot_gripper_msgs::msg::GripperState &i_state) {
+  // Physical and fake RG have no measured contact force. Simulation can
+  // supply it, so use each sample's validity instead of a backend assumption.
+  return i_state.model == "2fg7" || i_state.model == "2fg14" ||
+         ((i_state.model == "rg2" || i_state.model == "rg6") &&
+          i_state.force_valid);
 }
 
 QString modelName(const std::string &i_model) {
@@ -50,18 +56,14 @@ QString modelName(const std::string &i_model) {
 }
 
 QString forceHistoryLegend(const std::string &i_model) {
-  if (i_model == "rg2" || i_model == "rg6") {
-    return QStringLiteral(
-        "Measured force: unavailable for this model  •  shaded: grip detected  •  "
-        "dashed markers: state changes");
-  }
-  if (i_model == "2fg7" || i_model == "2fg14") {
+  if (i_model == "2fg7" || i_model == "2fg14" ||
+      i_model == "rg2" || i_model == "rg6") {
     return QStringLiteral(
         "Blue: valid measured force  •  shaded: grip detected  •  "
-        "dashed markers: state changes  •  gaps: invalid or stale");
+        "dashed markers: state changes  •  gaps: unavailable, invalid or stale");
   }
   return QStringLiteral(
-      "Measured-force availability follows the model  •  shaded: grip detected  •  "
+      "Measured force in N: unavailable  •  shaded: grip detected  •  "
       "dashed markers: state changes");
 }
 
@@ -85,6 +87,8 @@ public:
     update();
   }
 
+  void setQuantity(const QString &label) { m_quantity = label; update(); }
+
   QSize sizeHint() const override { return QSize(420, 150); }
 
 protected:
@@ -105,7 +109,7 @@ protected:
     painter.setPen(QColor(QStringLiteral("#DFE4E8")));
     painter.drawText(QRectF(3.0, 0.0, width() - 6.0, 14.0),
                      Qt::AlignLeft | Qt::AlignVCenter,
-                     QStringLiteral("measured force (N)"));
+                     m_quantity);
     painter.drawText(QRectF(plotRect.left(), plotRect.bottom() + 4.0,
                             plotRect.width(), 18.0),
                      Qt::AlignRight | Qt::AlignVCenter,
@@ -302,6 +306,7 @@ private:
                         i_message);
   }
 
+  QString m_quantity{QStringLiteral("measured force (N)")};
   std::vector<ForceHistorySample> m_samples;
 };
 
@@ -319,6 +324,21 @@ ForceHistoryPanel::ForceHistoryPanel(QWidget *i_parent)
       this, QStringLiteral("Force & state history"),
       QStringLiteral("Read-only measured force and device events"), 70));
 
+  m_component = new QComboBox(this);
+  m_component->setObjectName(QStringLiteral("rg2ftHistoryComponent"));
+  for (const auto *side : {"Left", "Right"}) {
+    for (const auto *axis : {"Fx (N)", "Fy (N)", "Fz (N)", "Tx (Nm)", "Ty (Nm)", "Tz (Nm)"})
+      m_component->addItem(QString::fromLatin1(side) + " " + QString::fromLatin1(axis));
+  }
+  m_component->hide();
+  layout->addWidget(m_component);
+  connect(m_component, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
+    std::lock_guard<std::mutex> lock(m_sharedState->mutex);
+    m_sharedState->component = index;
+    m_sharedState->pending.clear();
+    m_sharedState->reset_history = true;
+    m_plot->setQuantity(m_component->currentText());
+  });
   m_plot = new Plot(this);
   layout->addWidget(m_plot);
 
@@ -362,10 +382,12 @@ ForceHistoryPanel::~ForceHistoryPanel() {
     m_timer->stop();
   }
   m_subscription.reset();
+  m_ftSubscription.reset();
 }
 
 void ForceHistoryPanel::bindRos() {
   m_subscription.reset();
+  m_ftSubscription.reset();
   if (!m_node) {
     setStatus(QStringLiteral("RViz ROS node is unavailable"));
     return;
@@ -373,6 +395,45 @@ void ForceHistoryPanel::bindRos() {
   const auto state = m_sharedState;
   const auto topic = m_gripperStateTopic;
   const auto maxAge = m_maxSampleAgeS;
+  m_component->setVisible(!m_rg2ftStateTopic.empty());
+  if (!m_rg2ftStateTopic.empty()) {
+    m_plot->setQuantity(m_component->currentText());
+    state->component = m_component->currentIndex();
+    m_ftSubscription = m_node->create_subscription<onrobot_gripper_msgs::msg::Rg2FtState>(
+        m_rg2ftStateTopic, rclcpp::SensorDataQoS(),
+        [state, maxAge](const onrobot_gripper_msgs::msg::Rg2FtState::SharedPtr msg) {
+          std::lock_guard<std::mutex> lock(state->mutex);
+          const int component = state->component % 6;
+          const auto &reading = state->component < 6 ? msg->left_force_torque : msg->right_force_torque;
+          const auto &health = reading.health;
+          ForceHistorySample sample;
+          sample.stamp_ns = rclcpp::Time(msg->header.stamp).nanoseconds();
+          sample.received_steady_ns = steadyNowNs();
+          sample.sequence = health.observed_accepted_update_count + 1;
+          sample.force_n = component < 3 ? reading.force_n[component] : reading.torque_nm[component - 3];
+          sample.force_supported = true;
+          sample.force_valid = health.observed && health.valid && health.usable && !msg->transport_fault;
+          sample.force_fresh = health.accepted_update_age_available &&
+              std::isfinite(health.accepted_update_age_s) && health.accepted_update_age_s >= 0 &&
+              health.accepted_update_age_s < std::min(0.1, maxAge) && msg->response_recent;
+          if (sample.force_fresh)
+            sample.received_steady_ns -= static_cast<std::int64_t>(health.accepted_update_age_s * 1e9);
+          sample.grip_detected = msg->mechanics_usable && msg->grip_detected;
+          sample.connection_state = msg->connected ? 3 : 0;
+          sample.fault_source = msg->transport_fault ? 1 : 0;
+          if (state->capture_id != msg->capture_id) {
+            state->capture_id = msg->capture_id;
+            state->pending.clear();
+            state->reset_history = true;
+          }
+          if (state->pending.size() >= 2400) state->pending.erase(state->pending.begin());
+          state->model = "rg2ft";
+          state->pending.push_back(sample);
+        });
+    setStatus(QStringLiteral("Listening for fingertip measurements"));
+    return;
+  }
+  m_plot->setQuantity(QStringLiteral("measured force (N)"));
   m_subscription = m_node->create_subscription<
       onrobot_gripper_msgs::msg::GripperState>(
       topic, rclcpp::SensorDataQoS(),
@@ -390,7 +451,7 @@ void ForceHistoryPanel::bindRos() {
         sample.force_fresh = std::isfinite(messageAgeSeconds(*i_message)) &&
                              messageAgeSeconds(*i_message) >= 0.0 &&
                              messageAgeSeconds(*i_message) <= maxAge;
-        sample.force_supported = supportsMeasuredForce(i_message->model);
+        sample.force_supported = supportsMeasuredForce(*i_message);
         sample.grip_detected = i_message->grip_detected;
         sample.active_mode = i_message->active_mode;
         sample.connection_state = i_message->connection_state;
@@ -460,6 +521,7 @@ void ForceHistoryPanel::onInitialize() {
   if (!std::isfinite(m_maxSampleAgeS) || m_maxSampleAgeS <= 0.0) {
     m_maxSampleAgeS = 0.25;
   }
+  m_panelSettings.readString(QStringLiteral("rg2ft_state_topic"), m_rg2ftStateTopic);
   m_history = std::make_unique<ForceHistoryBuffer>();
   bindRos();
   // RViz restores the configured dock layout after plugin initialization.
@@ -476,6 +538,10 @@ void ForceHistoryPanel::updatePlot() {
   std::string model;
   {
     std::lock_guard<std::mutex> lock(m_sharedState->mutex);
+    if (m_sharedState->reset_history) {
+      m_history->clear();
+      m_sharedState->reset_history = false;
+    }
     pending.swap(m_sharedState->pending);
     model = m_sharedState->model;
   }
@@ -483,9 +549,10 @@ void ForceHistoryPanel::updatePlot() {
     m_history->append(std::move(sample));
   }
   const auto max_age_ns = static_cast<std::int64_t>(
-      std::max(0.0, m_maxSampleAgeS) * 1.0e9);
+      (m_rg2ftStateTopic.empty() ? m_maxSampleAgeS : std::min(0.1, m_maxSampleAgeS)) * 1.0e9);
   m_history->markLatestStaleIfExpired(steadyNowNs(), max_age_ns);
-  m_legendLabel->setText(forceHistoryLegend(model));
+  m_legendLabel->setText(m_rg2ftStateTopic.empty() ? forceHistoryLegend(model) :
+      QStringLiteral("Individual fingertip measurement, not grip force. Shaded: grip detected. Gaps: unavailable or stale."));
   m_plot->setSamples(m_history->samples());
   if (m_history->empty()) {
     return;
@@ -497,10 +564,11 @@ void ForceHistoryPanel::updatePlot() {
                     QStringLiteral(" samples • ") +
                     QString::fromLatin1(forceSampleQualityName(quality));
   if (quality == ForceSampleQuality::Unavailable) {
-    message += QStringLiteral(" • measured force unavailable for this model");
+    message += QStringLiteral(" • measured force unavailable in this state");
   } else if (quality == ForceSampleQuality::Valid) {
     message += QStringLiteral(" • latest ") +
-               QString::number(latest.force_n, 'f', 1) + QStringLiteral(" N");
+               QString::number(latest.force_n, 'f', m_component->currentIndex() % 6 >= 3 && !m_rg2ftStateTopic.empty() ? 3 : 1) +
+               (m_component->currentIndex() % 6 >= 3 && !m_rg2ftStateTopic.empty() ? QStringLiteral(" Nm") : QStringLiteral(" N"));
   }
   m_statusLabel->setText(message);
 }
@@ -529,6 +597,7 @@ void ForceHistoryPanel::save(rviz_common::Config i_config) const {
                               m_gripperStateTopic);
   m_panelSettings.writeDouble(QStringLiteral("max_sample_age_s"),
                               m_maxSampleAgeS);
+  m_panelSettings.writeString(QStringLiteral("rg2ft_state_topic"), m_rg2ftStateTopic);
   m_panelSettings.save(i_config);
 }
 

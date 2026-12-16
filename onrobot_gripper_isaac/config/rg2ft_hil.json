@@ -1,0 +1,218 @@
+{
+  "model": "rg2ft",
+  "usd": {
+    "default_prim": "onrobot_rg2_ft",
+    "articulation_root": "/onrobot_rg2_ft/Physics/root_joint",
+    "actuated_joint": "right_outer_proximal_finger_joint",
+    "coordinate_dimension": "angular",
+    "coordinate_unit": "rad",
+    "lower_limit": 0,
+    "upper_limit": 1.1881,
+    "mimic_joints": [
+      {
+        "name": "right_inner_proximal_finger_joint",
+        "axis": "rotZ",
+        "gearing": -1,
+        "offset_deg": 0
+      },
+      {
+        "name": "right_finger_tip_joint",
+        "axis": "rotZ",
+        "gearing": 1,
+        "offset_deg": 0
+      },
+      {
+        "name": "right_finger_cover_arm_joint",
+        "axis": "rotZ",
+        "gearing": -1,
+        "offset_deg": 72.5068588256836
+      },
+      {
+        "name": "right_finger_cover_joint",
+        "axis": "rotZ",
+        "gearing": 1,
+        "offset_deg": -72.5068588256836
+      },
+      {
+        "name": "left_inner_proximal_finger_joint",
+        "axis": "rotZ",
+        "gearing": 1,
+        "offset_deg": 0
+      },
+      {
+        "name": "left_outer_proximal_finger_joint",
+        "axis": "rotZ",
+        "gearing": 1,
+        "offset_deg": 0
+      },
+      {
+        "name": "left_finger_tip_joint",
+        "axis": "rotZ",
+        "gearing": 1,
+        "offset_deg": 0
+      },
+      {
+        "name": "left_finger_cover_arm_joint",
+        "axis": "rotZ",
+        "gearing": -1,
+        "offset_deg": 72.8105239868164
+      },
+      {
+        "name": "left_finger_cover_joint",
+        "axis": "rotZ",
+        "gearing": 1,
+        "offset_deg": -72.8105239868164
+      }
+    ],
+    "joint_interfaces": {
+      "root_joint": {
+        "type": "PhysicsFixedJoint",
+        "body0": [],
+        "local_position0": [0, 0, 0],
+        "local_rotation0": [1, 0, 0, 0],
+        "body1": ["/Geometry/base_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [1, 0, 0, 0]
+      },
+      "body_joint": {
+        "type": "PhysicsFixedJoint",
+        "body0": ["/Geometry/base_link"],
+        "local_position0": [0, 0, 0.04733999818563461],
+        "local_rotation0": [-0.7071054577827454, 0, 0.7071080803871155, 0],
+        "body1": ["/Geometry/body_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [1, 0, 0, 0]
+      },
+      "right_inner_proximal_finger_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/body_link"],
+        "local_position0": [0.0925000011920929, 0, 0.007550000213086605],
+        "local_rotation0": [0.40507772564888, -0.4050792157649994, 0.579577624797821, 0.5795797109603882],
+        "body1": ["/Geometry/right_inner_proximal_finger_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [6.123234262925839e-17, 0, 1, 0],
+        "axis": "Z",
+        "limits": [0, 68.07311248779297]
+      },
+      "right_inner_finger_tip_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/right_inner_proximal_finger_link"],
+        "local_position0": [0.05496999993920326, 0, 0],
+        "local_rotation0": [-5.992130106303125e-17, -0.5439187288284302, 0.8391379117965698, 1.1069530804020609e-16],
+        "body1": ["/Geometry/right_finger_tip_link"],
+        "local_position1": [0.016490373760461807, -0.009528398513793945, 5.549132353621644e-8],
+        "local_rotation1": [1.281688355447841e-7, 0.9265366792678833, -0.37620440125465393, -5.754299136581878e-17],
+        "excluded": true
+      },
+      "right_outer_proximal_finger_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/body_link"],
+        "local_position0": [0.07599999755620956, 0, 0.0170499999076128],
+        "local_rotation0": [0.3846079111099243, -0.38460931181907654, 0.5933589935302734, 0.5933611989021301],
+        "body1": ["/Geometry/right_outer_proximal_finger_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [6.123234262925839e-17, 0, 1, 0],
+        "axis": "Z",
+        "limits": [0, 68.07311248779297]
+      },
+      "right_finger_tip_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/right_outer_proximal_finger_link"],
+        "local_position0": [0.0548660010099411, 0.003836600109934807, 0],
+        "local_rotation0": [5.1382378465372896e-17, 0.5439187288284302, 0.8391379117965698, -3.3305414895377894e-17],
+        "body1": ["/Geometry/right_finger_tip_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [6.123234262925839e-17, 0, 1, 0],
+        "axis": "Z",
+        "limits": [-68.07311248779297, 0]
+      },
+      "right_finger_cover_arm_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/right_outer_proximal_finger_link"],
+        "local_position0": [0.01988152414560318, 0.0023927681613713503, -0.0003000000142492354],
+        "local_rotation0": [0.9983391761779785, 0, 0, 0.05760977789759636],
+        "body1": ["/Geometry/right_finger_cover_arm_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [1, 0, 0, 0],
+        "axis": "Z",
+        "limits": [-72.5068588256836, -4.433741092681885]
+      },
+      "right_finger_cover_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/right_finger_cover_arm_link"],
+        "local_position0": [0.008249999955296516, -0.004749999847263098, 0],
+        "local_rotation0": [1, 0, 0, 0],
+        "body1": ["/Geometry/right_finger_cover_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [1, 0, 0, 0],
+        "axis": "Z",
+        "limits": [4.433741092681885, 72.5068588256836]
+      },
+      "left_inner_proximal_finger_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/body_link"],
+        "local_position0": [0.0925000011920929, 0, -0.007449999917298555],
+        "local_rotation0": [-0.5785021185874939, 0.5785042643547058, -0.40661218762397766, -0.40661367774009705],
+        "body1": ["/Geometry/left_inner_proximal_finger_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [1, 0, 0, 0],
+        "axis": "Z",
+        "limits": [-68.07311248779297, 0]
+      },
+      "left_inner_finger_tip_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/left_inner_proximal_finger_link"],
+        "local_position0": [0.05496999993920326, 0, 0],
+        "local_rotation0": [4.930293574092074e-17, -0.5461404919624329, 0.8376935720443726, -4.9333289960678986e-17],
+        "body1": ["/Geometry/left_finger_tip_link"],
+        "local_position1": [0.016490524634718895, -0.009528448805212975, -5.545267356410477e-8],
+        "local_rotation1": [-1.281688355447841e-7, 0.9285175800323486, -0.3712885081768036, -1.0652958222122627e-18],
+        "excluded": true
+      },
+      "left_outer_proximal_finger_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/body_link"],
+        "local_position0": [0.07599999755620956, 0, -0.016950000077486038],
+        "local_rotation0": [-0.5923377275466919, 0.5923398733139038, -0.3861789405345917, -0.3861803710460663],
+        "body1": ["/Geometry/left_outer_proximal_finger_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [1, 0, 0, 0],
+        "axis": "Z",
+        "limits": [-68.07311248779297, 0]
+      },
+      "left_finger_tip_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/left_outer_proximal_finger_link"],
+        "local_position0": [0.0548660010099411, 0.003836600109934807, 0],
+        "local_rotation0": [5.1293939623001176e-17, 0.5461404919624329, 0.8376935720443726, -3.3441462945085716e-17],
+        "body1": ["/Geometry/left_finger_tip_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [6.123234262925839e-17, 0, 1, 0],
+        "axis": "Z",
+        "limits": [-68.07311248779297, 0]
+      },
+      "left_finger_cover_arm_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/left_outer_proximal_finger_link"],
+        "local_position0": [0.01988152414560318, 0.0023927681613713503, 0.0003000000142492354],
+        "local_rotation0": [0.9983391761779785, 0, 0, 0.05760977789759636],
+        "body1": ["/Geometry/left_finger_cover_arm_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [1, 0, 0, 0],
+        "axis": "Z",
+        "limits": [-72.8105239868164, -4.737408638000488]
+      },
+      "left_finger_cover_joint": {
+        "type": "PhysicsRevoluteJoint",
+        "body0": ["/Geometry/left_finger_cover_arm_link"],
+        "local_position0": [0.008249996230006218, -0.00475000636652112, 0],
+        "local_rotation0": [1, 0, 0, 0],
+        "body1": ["/Geometry/left_finger_cover_link"],
+        "local_position1": [0, 0, 0],
+        "local_rotation1": [1, 0, 0, 0],
+        "axis": "Z",
+        "limits": [4.737408638000488, 72.8105239868164]
+      }
+    }
+  }
+}

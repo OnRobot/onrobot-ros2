@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+    <xacro:include filename="onrobot_rg6_base.xacro"/>
 
     <!-- ================= Xacro arguments ================= -->
 
@@ -20,6 +21,9 @@
       <xacro:arg name="read_timeout_ms" default="1000"/>
       <xacro:arg name="write_timeout_ms" default="1000"/>
       <xacro:arg name="backend" default="real"/>
+      <xacro:arg name="fake_motion_mode" default="instant"/>
+      <xacro:arg name="fake_motion_speed_m_s" default="0.0"/>
+      <xacro:arg name="fake_stall" default="0"/>
       <xacro:arg name="isaac_joint_commands_topic" default="isaac_joint_commands"/>
       <xacro:arg name="isaac_joint_states_topic" default="isaac_joint_states"/>
       <xacro:arg name="isaac_state_timeout_ms" default="250"/>
@@ -28,20 +32,22 @@
       <xacro:arg name="default_force_n" default="20.0"/>
       <xacro:arg name="realtime_update_rate_hz" default="50"/>
 
-  <xacro:macro name="onrobot_rg6_realmesh" params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' backend:='real' host:='127.0.0.1' port:='502' transport:='tcp' serial_device:='/dev/ttyUSB0' baud_rate:='1000000' rtu_parity:='even' slave_id:='65' connect_timeout_ms:='1000' read_timeout_ms:='1000' write_timeout_ms:='1000' safe_width_min_mm:='0.0' safe_width_max_mm:='160.0' default_force_n:='20.0' realtime_update_rate_hz:='50' include_ros2_control:=true">
+  <xacro:macro name="onrobot_rg6_realmesh" params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' backend:='real' fake_motion_mode:='$(arg fake_motion_mode)' fake_motion_speed_m_s:='$(arg fake_motion_speed_m_s)' fake_stall:='$(arg fake_stall)' host:='127.0.0.1' port:='502' transport:='tcp' serial_device:='/dev/ttyUSB0' baud_rate:='1000000' rtu_parity:='even' slave_id:='65' connect_timeout_ms:='1000' read_timeout_ms:='1000' write_timeout_ms:='1000' safe_width_min_mm:='0.0' safe_width_max_mm:='160.0' default_force_n:='20.0' realtime_update_rate_hz:='50' include_ros2_control:=true fingertip_material:=$(arg fingertip_material) fingertip_orientation:=$(arg fingertip_orientation) use_standard_fingertips:=$(arg use_standard_fingertips) robot_side_qc:='$(arg robot_side_qc)'">
+    <xacro:property name="fingertip_orientation" lazy_eval="false" value="${dict(inward='inwards', inwards='inwards', outward='outwards', outwards='outwards')[fingertip_orientation]}"/>
+    <xacro:property name="fingertip_material" lazy_eval="false" value="${dict([('standard','standard'), ('x','x'), ('50_standard','50_standard'), ('50_x','50_x'), ('100_standard','100_standard'), ('100_x','100_x')])[fingertip_material]}"/>
     <xacro:property name="cad_finger_upper" value="${1.1928 if backend == 'isaac' else asin(151.6 / 160.0) + asin(4.2 / 80.0)}"/>
     <xacro:if value="${parent != ''}">
       <joint name="${prefix}mount_joint" type="fixed"><parent link="${parent}"/><child link="${prefix}base_link"/><origin xyz="${origin_xyz}" rpy="${origin_rpy}"/></joint>
     </xacro:if>
       <!-- ================= Fingertip orientation ================= -->
 
-      <xacro:if value="${'$(arg fingertip_orientation)' == 'inwards'}">
+      <xacro:if value="${fingertip_orientation == 'inwards'}">
         <xacro:property name="fingertip_rpy_vis" value="${pi / 2} 0 0"/>
         <xacro:property name="fingertip_collision_xyz" value="0 0 0"/>
         <xacro:property name="fingertip_collision_rpy" value="${pi} 0 0"/>
       </xacro:if>
 
-      <xacro:unless value="${'$(arg fingertip_orientation)' == 'inwards'}">
+      <xacro:unless value="${fingertip_orientation == 'inwards'}">
         <xacro:property name="fingertip_rpy_vis" value="${pi / 2} 0 0"/>
         <xacro:property name="fingertip_collision_xyz" value="0 0 -0.0084"/>
         <xacro:property name="fingertip_collision_rpy" value="0 0 0"/>
@@ -49,37 +55,37 @@
 
       <!-- ================= Fingertip material ================= -->
 
-        <xacro:if value="${'$(arg fingertip_material)' == 'standard'}">
+        <xacro:if value="${fingertip_material == 'standard'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_standard"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == 'x'}">
+      <xacro:if value="${fingertip_material == 'x'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_x"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '50_standard'}">
+      <xacro:if value="${fingertip_material == '50_standard'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_50_standard"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '50_x'}">
+      <xacro:if value="${fingertip_material == '50_x'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_50_x"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '100_standard'}">
+      <xacro:if value="${fingertip_material == '100_standard'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_100_standard"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '100_x'}">
+      <xacro:if value="${fingertip_material == '100_x'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_100_x"/>
@@ -89,7 +95,7 @@
 
       <!-- ================= Standard and x fingertip inertia ================= -->
 
-      <xacro:if value="${'$(arg fingertip_material)' == 'standard' or '$(arg fingertip_material)' == 'x'}">
+      <xacro:if value="${fingertip_material == 'standard' or fingertip_material == 'x'}">
 
         <xacro:property
             name="fingertip_inertial_origin_xyz"
@@ -106,7 +112,7 @@
 
       <!-- ================= 50 mm standard and x extension inertia ================= -->
 
-      <xacro:if value="${'$(arg fingertip_material)' == '50_standard' or '$(arg fingertip_material)' == '50_x'}">
+      <xacro:if value="${fingertip_material == '50_standard' or fingertip_material == '50_x'}">
 
         <xacro:property
             name="fingertip_inertial_origin_xyz"
@@ -123,7 +129,7 @@
 
       <!-- ================= 100 mm standard and x extension inertia ================= -->
 
-      <xacro:if value="${'$(arg fingertip_material)' == '100_standard' or '$(arg fingertip_material)' == '100_x'}">
+      <xacro:if value="${fingertip_material == '100_standard' or fingertip_material == '100_x'}">
 
           <xacro:property
             name="fingertip_inertial_origin_xyz"
@@ -174,37 +180,7 @@
 
       <!-- ================= Base link ================= -->
 
-      <link name="${prefix}base_link">
-        <inertial>
-          <origin
-            xyz="-0.00121788599047724 -0.000550668033101437 0.0187282967117692"
-            rpy="0 0 0"/>
-          <mass value="0.204758708246786"/>
-          <inertia
-            ixx="6.64001336616449E-05"
-            ixy="-1.76622602816932E-08"
-            ixz="3.54902398565887E-07"
-            iyy="6.08703694320358E-05"
-            iyz="-1.99495160489733E-07"
-            izz="0.000104892887141359"/>
-        </inertial>
-
-        <visual>
-          <origin 
-            xyz="0 0 0.01384" 
-            rpy="${pi} 0 0"/>
-          <geometry>
-            <mesh filename="$(arg mesh_path)/base_link.dae"/>
-          </geometry>
-        </visual>
-
-        <collision>
-          <origin xyz="0 0 0" rpy="0 0 0"/>
-          <geometry>
-            <mesh filename="$(arg mesh_path)/base_link.STL"/>
-          </geometry>
-        </collision>
-      </link>
+      <xacro:onrobot_rg6_base prefix="${prefix}" mesh_path="$(arg mesh_path)" robot_side_qc="${robot_side_qc}"/>
 
       <!-- ================= Body link ================= -->
 
@@ -393,7 +369,7 @@
 
       <!-- ================= Right fingertip ================= -->
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <link name="${prefix}right_finger_tip_link">
         <xacro:fingertip_inertial/>
         <visual>
@@ -426,7 +402,7 @@
         <child link="${prefix}right_finger_mount"/>
       </joint>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <joint name="${prefix}right_finger_tip_joint" type="fixed">
         <origin xyz="0 0 0" rpy="${fingertip_rpy_vis}"/>
         <parent link="${prefix}right_finger_mount"/>
@@ -635,7 +611,7 @@
 
       <!-- ================= Left fingertip ================= -->
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <link name="${prefix}left_finger_tip_link">
         <xacro:fingertip_inertial/>
 
@@ -669,7 +645,7 @@
         <child link="${prefix}left_finger_mount"/>
       </joint>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <joint name="${prefix}left_finger_tip_joint" type="fixed">
         <origin xyz="0 0 0" rpy="${fingertip_rpy_vis}"/>
         <parent link="${prefix}left_finger_mount"/>
@@ -735,14 +711,6 @@
         <mu2>0.4</mu2>
       </gazebo>
 
-      <!-- Semantic aperture control joint; visual finger-angle calibration remains
-           a separate requirement and is not silently approximated here. -->
-      <link name="${prefix}grip_stroke_control_link"/>
-      <joint name="${prefix}grip_stroke" type="prismatic">
-        <parent link="${prefix}base_link"/><child link="${prefix}grip_stroke_control_link"/>
-        <axis xyz="1 0 0"/><limit lower="0" upper="0.160" effort="120" velocity="1"/>
-      </joint>
-
     <xacro:if value="${include_ros2_control}">
         <ros2_control name="${prefix}OnRobotRG6System" type="system">
             <hardware>
@@ -762,6 +730,9 @@
               <param name="write_timeout_ms">${write_timeout_ms}</param>
               <param name="safe_width_min_mm">${safe_width_min_mm}</param><param name="safe_width_max_mm">${safe_width_max_mm}</param>
               <param name="default_force_n">${default_force_n}</param>
+              <param name="fake_motion_mode">${fake_motion_mode}</param>
+              <param name="fake_motion_speed_m_s">${fake_motion_speed_m_s}</param>
+              <param name="fake_stall">${fake_stall}</param>
               <param name="fake_task_min_m">${float(str(safe_width_min_mm)) / 1000.0}</param>
               <param name="fake_task_max_m">${float(str(safe_width_max_mm)) / 1000.0}</param>
               <param name="visual_finger_joint_upper_rad">${cad_finger_upper}</param>
@@ -779,7 +750,7 @@
               <param name="realtime_command_timeout_ms">100</param>
               <param name="realtime_maximum_consecutive_failures">3</param>
             </hardware>
-            <joint name="${prefix}grip_stroke">
+            <gpio name="${prefix}grip_stroke">
               <command_interface name="position"/><command_interface name="effort"/>
               <command_interface name="realtime_mode"/>
               <command_interface name="realtime_task_position"/>
@@ -804,6 +775,7 @@
               <state_interface name="sample_sequence"/><state_interface name="sample_age"/>
               <state_interface name="requested_command_sequence"/>
               <state_interface name="applied_command_sequence"/>
+              <state_interface name="realtime_stop_ack_sequence"/>
               <state_interface name="successful_cycles"/>
               <state_interface name="failed_cycles"/><state_interface name="missed_deadlines"/>
               <state_interface name="watchdog_stops"/><state_interface name="reconnects"/><state_interface name="last_cycle_duration"/>
@@ -873,7 +845,7 @@
               <state_interface name="diagnostic_rg_plug_24v_v"/>
               <state_interface name="diagnostic_rg_width_with_fingertip_mm"/>
               <state_interface name="diagnostic_rg_error_code"/>
-            </joint>
+            </gpio>
             <joint name="${prefix}finger_joint">
               <state_interface name="position"/><state_interface name="velocity"/>
               <state_interface name="measured_angular_position"/>

@@ -1,0 +1,35 @@
+schema_version: 1
+model: vg10
+units:
+  length: m
+  angle: deg
+arm_angles_deg:
+  a1: 90
+  a2: 135
+  b1: 180
+  b2: 270
+cups:
+- name: cup_1
+  port: 1
+  size_mm: 30
+- name: cup_3
+  port: 3
+  size_mm: 30
+- name: cup_4
+  port: 4
+  size_mm: 30
+- name: cup_6
+  port: 6
+  size_mm: 30
+- name: cup_7
+  port: 7
+  size_mm: 30
+- name: cup_9
+  port: 9
+  size_mm: 30
+- name: cup_10
+  port: 10
+  size_mm: 30
+- name: cup_12
+  port: 12
+  size_mm: 30

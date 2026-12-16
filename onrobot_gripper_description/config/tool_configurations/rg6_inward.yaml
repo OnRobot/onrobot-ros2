@@ -1,0 +1,8 @@
+schema_version: 1
+kind: standard
+name: rg6_standard_inward
+revision: 1
+model: rg6
+mounting: inward
+fingertip: standard_rubber
+planning_profile: ../planning_profiles/rg6.yaml

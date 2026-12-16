@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<robot name="mounting_assembly" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="mount" default="dual"/>
+  <xacro:include filename="$(find onrobot_gripper_description)/urdf/mounting_accessory.xacro"/>
+  <xacro:include filename="$(find onrobot_2fg7)/urdf/onrobot_2fg7_realmesh_macro.xacro"/>
+  <xacro:property name="dual" value="${'$(arg mount)' == 'dual'}"/>
+  <xacro:property name="hex_mount" value="${'$(arg mount)' == 'hex'}"/>
+  <xacro:property name="tool_only" value="${dual or hex_mount}"/>
+  <link name="world"/>
+  <xacro:if value="${hex_mount}">
+    <xacro:include filename="$(find onrobot_hex)/urdf/onrobot_hex_macro.xacro"/>
+    <xacro:onrobot_hex parent="world" prefix="qc_" variant="E" quick_changer="receiver"
+        origin_xyz="0 0 0.30" origin_rpy="${pi} 0 0"/>
+  </xacro:if>
+  <xacro:unless value="${hex_mount}">
+    <xacro:onrobot_mounting_accessory parent="world" prefix="qc_" kind="$(arg mount)"
+        xyz="0 0 0.30" rpy="${pi} 0 0"/>
+  </xacro:unless>
+  <xacro:macro name="demo_tool" params="name port">
+    <xacro:onrobot_2fg7_realmesh parent="qc_${port}" prefix="${name}_"
+        origin_xyz="0 0 ${-0.0137 if tool_only else -0.0001}" origin_rpy="0 0 ${pi if hex_mount else 0}"
+        include_ros2_control="false" robot_side_qc="${not tool_only}"/>
+  </xacro:macro>
+  <xacro:demo_tool name="left" port="${'hex_tool' if hex_mount else ('left' if dual else 'flange')}"/>
+  <xacro:if value="${dual}"><xacro:demo_tool name="right" port="right"/></xacro:if>
+</robot>

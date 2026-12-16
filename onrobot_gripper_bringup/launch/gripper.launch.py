@@ -18,6 +18,7 @@ _MODEL_PACKAGES = {
     '2fg14': 'onrobot_2fg14',
     'rg2': 'onrobot_rg2',
     'rg6': 'onrobot_rg6',
+    'rg2ft': 'onrobot_rg2ft',
 }
 _MODEL_REALTIME_UPDATE_RATES_HZ = {
     # Conservative common rate. Firmware transport ceilings are intentionally
@@ -27,8 +28,10 @@ _MODEL_REALTIME_UPDATE_RATES_HZ = {
     '2fg14': '50',
     'rg2': '50',
     'rg6': '50',
+    'rg2ft': '50',
 }
-_ISAAC_MODELS = tuple(_MODEL_PACKAGES)
+_ISAAC_MODELS = ('2fg7', '2fg14', 'rg2', 'rg6', 'rg2ft')
+_DETACHABLE_QC_MODELS = ('2fg7', '2fg14', 'rg2', 'rg6', 'rg2ft')
 
 
 def _resolved_controller_manager(namespace, requested):
@@ -52,16 +55,36 @@ def _resolved_realtime_update_rate(model, requested_rate):
 def _include_model(context):
     model = LaunchConfiguration('model').perform(context)
     backend = LaunchConfiguration('backend').perform(context)
+    robot_side_qc = LaunchConfiguration('robot_side_qc', default='true').perform(context)
+    if robot_side_qc == 'false' and model not in _DETACHABLE_QC_MODELS:
+        raise RuntimeError(
+            'This bringup launch supports robot_side_qc:=false for 2FG7, 2FG14, RG2, RG6 and RG2-FT')
+    if LaunchConfiguration('zero_force_torque_on_start', default='false').perform(context) == 'true' and (model != 'rg2ft' or backend not in ('real', 'isaac')):
+        raise RuntimeError('zero_force_torque_on_start:=true requires model:=rg2ft backend:=real or isaac')
+    selection = LaunchConfiguration('isaac_controller', default='joint_drive').perform(context)
+    if selection == 'conventional' and (backend != 'isaac' or model not in ('2fg7', '2fg14', 'rg2', 'rg6', 'rg2ft')):
+        raise RuntimeError('isaac_controller:=conventional requires backend:=isaac and a supported parallel model')
+    direction = LaunchConfiguration('grip_direction').perform(context)
+    if direction == 'internal' and model not in ('2fg7', '2fg14'):
+        raise RuntimeError('Conventional internal grip supports 2FG7/2FG14 only')
+    configuration_arguments = {key: LaunchConfiguration(key).perform(context)
+                               for key in ('tool_configuration', 'mounting', 'fingertip', 'extension')}
+    if any(configuration_arguments.values()) and model not in ('2fg7', '2fg14', 'rg2', 'rg6'):
+        raise RuntimeError('Configured assembly bringup requires a parallel gripper')
     if backend == 'isaac' and model not in _ISAAC_MODELS:
         raise RuntimeError(
             'backend:=isaac requires model:=2fg7, model:=2fg14, '
-            'model:=rg2, or model:=rg6')
+            'model:=rg2, model:=rg6, or model:=rg2ft')
+    if model == 'rg2ft' and backend == 'real' and LaunchConfiguration('transport').perform(context) != 'tcp':
+        raise RuntimeError('RG2-FT control requires transport:=tcp for real hardware')
     package = _MODEL_PACKAGES[model]
     namespace = LaunchConfiguration('namespace').perform(context)
     requested_manager = LaunchConfiguration('controller_manager').perform(
         context)
     manager = _resolved_controller_manager(namespace, requested_manager)
     arguments = {
+        'configuration_mismatch_policy': LaunchConfiguration('configuration_mismatch_policy'),
+        'isaac_controller': LaunchConfiguration('isaac_controller', default='joint_drive'),
         'backend': LaunchConfiguration('backend'),
         'transport': LaunchConfiguration('transport'),
         'host': LaunchConfiguration('host'),
@@ -86,12 +109,23 @@ def _include_model(context):
         'state_publish_rate_hz': LaunchConfiguration(
             'state_publish_rate_hz'),
     }
-    if model == '2fg7':
-        arguments['fake_motion_speed_m_s'] = LaunchConfiguration(
-            'fake_motion_speed_m_s')
+    if model == 'rg2ft':
+        arguments['motion_feedback_timeout_ms'] = LaunchConfiguration('motion_feedback_timeout_ms', default='500')
+        arguments['enable_sensor_settings'] = LaunchConfiguration('enable_sensor_settings', default='false')
+        arguments['zero_force_torque_on_start'] = LaunchConfiguration('zero_force_torque_on_start', default='false')
+        arguments['fake_motion_mode'] = LaunchConfiguration('fake_motion_mode')
+    if model in _DETACHABLE_QC_MODELS:
+        arguments['robot_side_qc'] = robot_side_qc
+    if model in ('2fg7', '2fg14', 'rg2', 'rg6'):
+        arguments.update(configuration_arguments)
+    if model in ('2fg7', '2fg14', 'rg2', 'rg6'):
+        arguments['fake_motion_mode'] = LaunchConfiguration('fake_motion_mode')
+        arguments['fake_motion_speed_m_s'] = LaunchConfiguration('fake_motion_speed_m_s')
         arguments['fake_stall'] = LaunchConfiguration('fake_stall')
+    if model == '2fg7':
         arguments['visual_detail'] = LaunchConfiguration('visual_detail')
     if model in ('2fg7', '2fg14'):
+        arguments['grip_direction'] = direction
         arguments['supply_power_w'] = LaunchConfiguration('supply_power_w')
         arguments['conventional_speed_percent'] = LaunchConfiguration(
             'conventional_speed_percent')
@@ -123,8 +157,33 @@ def _include_model(context):
 def generate_launch_description():
     """Select one model without requiring package-specific launch files."""
     return LaunchDescription([
+        DeclareLaunchArgument('zero_force_torque_on_start', default_value='false', choices=['true', 'false'],
+                              description='RG2-FT only: zero unloaded, stationary F/T sensors once at startup'),
+        DeclareLaunchArgument('enable_sensor_settings', default_value='false', choices=['true', 'false'],
+            description='Allow explicit RG2-FT zero/unzero services; never zeros automatically'),
+        DeclareLaunchArgument('motion_feedback_timeout_ms', default_value='500',
+                              description='RG2-FT host motion feedback timeout, 100-1000 ms'),
+        DeclareLaunchArgument('grip_direction', default_value='external',
+                              choices=['external', 'internal'],
+                              description='Fixed conventional grip direction; internal requires an explicit 2FG assembly'),
+        DeclareLaunchArgument('configuration_mismatch_policy', default_value='update',
+                              choices=['update', 'reject'],
+                              description='For explicit real 2FG assemblies: reconcile device settings or reject mismatch'),
+        DeclareLaunchArgument('tool_configuration', default_value='',
+                              description='Customer assembly YAML; real 2FG requires explicit device settings'),
+        DeclareLaunchArgument('mounting', default_value='',
+                              description='Standard inward/outward mounting'),
+        DeclareLaunchArgument('fingertip', default_value='',
+                              description='Standard fingertip assembly'),
+        DeclareLaunchArgument('extension', default_value='',
+                              description='RG finger extension: none, 50mm or 100mm (fake/Isaac)'),
         DeclareLaunchArgument(
             'model', default_value='2fg7', choices=list(_MODEL_PACKAGES)),
+        DeclareLaunchArgument('robot_side_qc', default_value='true', choices=['true', 'false'],
+                              description='Include the removable robot-side Quick Changer'),
+        DeclareLaunchArgument('isaac_controller', default_value='joint_drive',
+                              choices=['joint_drive', 'conventional'],
+                              description='Isaac control path; conventional supports standard 2FG7, 2FG14, RG2 and RG6'),
         DeclareLaunchArgument(
             'backend', default_value='real',
             choices=['real', 'fake', 'isaac']),
@@ -180,6 +239,10 @@ def generate_launch_description():
             description=(
                 'Parent TF frame for the gripper base when '
                 'publish_base_frame is true')),
+        DeclareLaunchArgument(
+            'fake_motion_mode', default_value='auto',
+            choices=['auto', 'unloaded', 'instant'],
+            description='Fake motion: auto uses unloaded motion unless a fixed speed is set'),
         DeclareLaunchArgument(
             'fake_motion_speed_m_s', default_value='0.0',
             description='Fake-only deterministic conventional motion rate'),

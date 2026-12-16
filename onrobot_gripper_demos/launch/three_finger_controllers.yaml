@@ -3,8 +3,10 @@
     update_rate: 100
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
+    recovery_controller:
+      type: onrobot_gripper_controllers/GripperRecoveryController
     diameter_controller:
-      type: forward_command_controller/ForwardCommandController
+      type: onrobot_gripper_controllers/ThreeFingerCommandController
     gripper_state_broadcaster:
       type: onrobot_gripper_controllers/GripperStateBroadcaster
     three_finger_limit_broadcaster:
@@ -14,7 +16,7 @@
   ros__parameters:
     use_local_topics: true
     publish_dynamic_joint_states: true
-    joints: [grip_diameter, finger_angle]
+    joints: [finger_angle]
     interfaces: [position, velocity]
 
 /**/three_finger_limit_broadcaster:
@@ -25,17 +27,22 @@
 
 /**/diameter_controller:
   ros__parameters:
-    joints: [grip_diameter]
-    interface_name: position
+    task_resource: grip_diameter
 
 /**/gripper_state_broadcaster:
   ros__parameters:
-    # The launch file overrides model with 3fg15 or 3fg25 for the selected
-    # device; the remaining contract is common to both models.
-    model: 3fg
+    # The spawner supplies model and mapping_source for the selected backend.
+    # Do not put defaults here: ros2_control can reapply this parameter file
+    # after the node's command-line overrides.
     task_joint: grip_diameter
     mechanism_joint: finger_angle
     mechanism_dimension: angular
-    mapping_source: device_measured
-    publish_rate: 50.0
+    # Cover every 100 Hz controller read so the independent typed-state timer
+    # can select either phase without losing matching physical feedback.
+    publish_rate: 100.0
     diagnostic_rate: 1.0
+
+/**/recovery_controller:
+  ros__parameters:
+    joint: grip_diameter
+    safety_status_supported: false

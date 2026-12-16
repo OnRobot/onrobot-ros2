@@ -49,7 +49,7 @@ uname -srmo > "$ONROBOT_REPORT/platform.txt"
 ros2 pkg prefix onrobot_gripper_hardware > "$ONROBOT_REPORT/hardware-prefix.txt"
 ros2 pkg prefix onrobot_gripper_rviz_plugins > "$ONROBOT_REPORT/panel-prefix.txt"
 dpkg-query -W -f='${Package} ${Version} ${Architecture}\n' \
-  libonrobot-tool-api0 libonrobot-tool-api-dev \
+  libonrobot-tool-api1 libonrobot-tool-api-dev \
   > "$ONROBOT_REPORT/api-packages.txt" 2>&1
 timeout 10s ros2 control list_controllers -c "$ONROBOT_NS/controller_manager" \
   > "$ONROBOT_REPORT/controllers.txt" 2>&1

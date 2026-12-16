@@ -21,11 +21,16 @@ Confirm live, valid measurements and limits. Add the gripper namespace to topic
 names if configured. A configured firmware label is not proof of the connected
 firmware; use the reported identity and capability state.
 
-For 3FG evaluation setups, `fingertip_position` must match the physical
-mounting. The 3FG ROS path is available for evaluation only.
-For all models, check that the reported task limits and contact-surface gap
-match your fingers. The current generic launch does not configure alternative
-finger geometry or overwrite finger settings on the device.
+3FG15 and 3FG25 control is for evaluation only. Set `fingertip` and
+`fingertip_position` to match the fitted hardware. For all models, check that
+the reported task limits and contact-surface gap match your fingers.
+
+Before selecting a finger assembly, read
+[Configure mounted fingers](../onrobot_gripper_description/doc/tool_configuration.md).
+Supported configured real launches compare the requested settings with the
+device settings. The default `configuration_mismatch_policy:=update` can change
+settings while idle and unloaded. Use `reject` to reject a mismatch without
+writing settings. Software cannot confirm which fingers are physically fitted.
 
 Choose a conservative intermediate target first while observing the tool
 directly. Try the endpoints only after confirming the travel is clear. If motion

@@ -1,0 +1,376 @@
+<?xml version="1.0"?>
+<robot name="onrobot_rg2ft" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find onrobot_gripper_description)/urdf/quick_changer.xacro"/>
+  <xacro:macro name="onrobot_rg2ft" params="prefix:='' parent:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' robot_side_qc:=true">
+    <xacro:property name="qc" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/quick_changer.yaml')['rg2ft']}"/>
+    <xacro:property name="mesh_path" value="package://onrobot_rg2ft/meshes"/>
+    <!-- Supplied inertials are provisional, including the cover mesh estimates. -->
+    <!-- Geometry viewer only. Effort 10 Nm and velocity 1 rad/s are CAD placeholders, not device limits. -->
+    <link name="${prefix}base_link">
+      <xacro:if value="${robot_side_qc}">
+        <inertial>
+          <origin xyz="-0.0013422 -0.0005859 0.017544" rpy="0 0 0" />
+          <mass value="0.263" />
+          <inertia ixx="5.9018E-05" ixy="-1.714E-08" ixz="3.5483E-07" iyy="5.6593E-05" iyz="-1.9767E-07" izz="9.9725E-05" />
+        </inertial>
+      </xacro:if>
+      <xacro:unless value="${robot_side_qc}">
+        <xacro:onrobot_qc_tool_inertial model="rg2ft"/>
+      </xacro:unless>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/base_link.dae" />
+        </geometry>
+      </visual>
+      <visual name="tool_side_qc_parts">
+        <geometry><mesh filename="${mesh_path}/tool_side_qc_parts.dae"/></geometry>
+      </visual>
+      <xacro:onrobot_qc_collision_set names="${qc['base_collision_meshes']}"
+        directory="${mesh_path}/base_collisions" name_prefix="base_collision_" xyz="0 0 0"/>
+      <xacro:if value="${robot_side_qc}">
+        <visual name="robot_side_qc">
+          <geometry><mesh filename="${mesh_path}/robot_side_qc.dae"/></geometry>
+        </visual>
+        <xacro:onrobot_qc_collision_set names="${qc['receiver_collision_meshes']}"
+          directory="${mesh_path}/receiver_collisions" name_prefix="robot_side_qc_collision_" xyz="0 0 0"/>
+      </xacro:if>
+    </link>
+    <xacro:onrobot_qc_tool_mount prefix="${prefix}" parent="${prefix}base_link"
+      xyz="0 0 ${qc['mating_plane_mm']*0.001}"/>
+    <link name="${prefix}body_link">
+      <inertial>
+        <origin xyz="0.037406 0.0026808 0.00033376" rpy="0 0 0" />
+        <mass value="0.516" />
+        <inertia ixx="0.00012388" ixy="3.6214E-06" ixz="-3.0349E-07" iyy="0.00043864" iyz="-8.835E-08" izz="0.00035226" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/body_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/body_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <!-- Native acceleration axes. Nominal die location: 9 mm from the
+         finger-side backpack top, centred across its width and depth. -->
+    <link name="${prefix}imu_link" />
+    <joint name="${prefix}imu_joint" type="fixed">
+      <origin xyz="0.08525 0.024 0.00005" rpy="${-pi / 2} ${pi / 2} 0" />
+      <parent link="${prefix}body_link" />
+      <child link="${prefix}imu_link" />
+    </joint>
+    <joint name="${prefix}body_joint" type="fixed">
+      <origin xyz="0 0 0.04734" rpy="0 -1.5708 0" />
+      <parent link="${prefix}base_link" />
+      <child link="${prefix}body_link" />
+    </joint>
+    <link name="${prefix}right_inner_proximal_finger_link">
+      <inertial>
+        <origin xyz="0.0243855445624712 -0.000401822809673408 -1.24311944797631E-10" rpy="0 0 0" />
+        <mass value="0.016" />
+        <inertia ixx="5.19502325883244E-07" ixy="7.54358486805685E-09" ixz="7.65700304210095E-14" iyy="4.5909744080848E-06" iyz="-1.54265935098103E-13" izz="4.16791086486939E-06" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_inner_proximal_finger_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_inner_proximal_finger_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}right_inner_proximal_finger_joint" type="revolute">
+      <origin xyz="0.0925 0 0.00755" rpy="1.5708 -1.22 0" />
+      <parent link="${prefix}body_link" />
+      <child link="${prefix}right_inner_proximal_finger_link" />
+      <axis xyz="0 0 -1" />
+      <limit lower="0" upper="1.1881" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="1" offset="0" />
+    </joint>
+    <link name="${prefix}right_outer_proximal_finger_link">
+      <inertial>
+        <origin xyz="0.0243855445624712 -0.000401822809673408 -1.24311944797631E-10" rpy="0 0 0" />
+        <mass value="0.04" />
+        <inertia ixx="5.19502325883244E-07" ixy="7.54358486805685E-09" ixz="7.65700304210095E-14" iyy="4.5909744080848E-06" iyz="-1.54265935098103E-13" izz="4.16791086486939E-06" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_outer_proximal_finger_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_outer_proximal_finger_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}right_outer_proximal_finger_joint" type="revolute">
+      <origin xyz="0.076 0 0.01705" rpy="1.5708 -1.1502 0" />
+      <parent link="${prefix}body_link" />
+      <child link="${prefix}right_outer_proximal_finger_link" />
+      <axis xyz="0 0 -1" />
+      <limit lower="0" upper="1.1881" effort="10" velocity="1" />
+    </joint>
+    <link name="${prefix}right_finger_tip_link">
+      <inertial>
+        <origin xyz="0.0309971961546736 -0.00889103348746918 -1.42905350840265E-07" rpy="0 0 0" />
+        <mass value="0.029" />
+        <inertia ixx="1.23497984445416E-06" ixy="2.1869067585718E-07" ixz="3.32173455023873E-10" iyy="4.17627268151761E-06" iyz="-7.96311387722779E-12" izz="3.26933340907612E-06" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/finger_tip_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_finger_tip_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <!-- CAD contact frame at the black band; +Z points into the gap. -->
+    <link name="${prefix}right_finger_tip_center_link" />
+    <joint name="${prefix}right_finger_tip_center_joint" type="fixed">
+      <origin xyz="0.04 -0.0105 0" rpy="${pi / 2} 0 0" />
+      <parent link="${prefix}right_finger_tip_link" />
+      <child link="${prefix}right_finger_tip_center_link" />
+    </joint>
+    <link name="${prefix}right_ft_sensor_link" />
+    <joint name="${prefix}right_ft_sensor_joint" type="fixed">
+      <parent link="${prefix}right_finger_tip_center_link" />
+      <child link="${prefix}right_ft_sensor_link" />
+      <origin xyz="0 0 0" rpy="${pi} 0 ${pi / 2}" />
+    </joint>
+    <joint name="${prefix}right_finger_tip_joint" type="revolute">
+      <origin xyz="0.054866 0.0038366 0" rpy="0 0 -1.1502" />
+      <parent link="${prefix}right_outer_proximal_finger_link" />
+      <child link="${prefix}right_finger_tip_link" />
+      <axis xyz="0 0 -1" />
+      <limit lower="-1.1881" upper="0" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="-1" offset="0" />
+    </joint>
+    <link name="${prefix}right_finger_cover_arm_link">
+      <inertial>
+        <origin xyz="0.0040310016375419 -0.0022681697326123 7.5180834078915e-05" rpy="0 0 0" />
+        <mass value="0.0002753784901893" />
+        <inertia ixx="2.5125094512851e-09" ixy="1.2945464941136e-09" ixz="-7.8112102053001e-15" iyy="4.0302945275866e-09" iyz="1.9900932297427e-14" izz="3.7897063090446e-09" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_finger_cover_arm_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_finger_cover_arm_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}right_finger_cover_arm_joint" type="revolute">
+      <origin xyz="0.0198815245313 0.00239276827753 -0.0003" rpy="0 0 0.11528338255" />
+      <parent link="${prefix}right_outer_proximal_finger_link" />
+      <child link="${prefix}right_finger_cover_arm_link" />
+      <axis xyz="0 0 1" />
+      <limit lower="-1.26548338255" upper="-0.07738338255" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="1" offset="-1.26548338255" />
+    </joint>
+    <link name="${prefix}right_finger_cover_link">
+      <inertial>
+        <origin xyz="0.016025866755686 -0.0011761085815965 0.00030745012854356" rpy="0 0 0" />
+        <mass value="0.0024" />
+        <inertia ixx="3.0723699838008e-07" ixy="3.1014452702261e-08" ixz="-7.3676242259173e-11" iyy="6.5629566523366e-07" iyz="-3.6798883931791e-11" izz="4.3098261645247e-07" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_finger_cover_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/right_finger_cover_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}right_finger_cover_joint" type="revolute">
+      <origin xyz="0.00825 -0.00475 0" rpy="0 0 0" />
+      <parent link="${prefix}right_finger_cover_arm_link" />
+      <child link="${prefix}right_finger_cover_link" />
+      <axis xyz="0 0 1" />
+      <limit lower="0.07738338255" upper="1.26548338255" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="-1" offset="1.26548338255" />
+    </joint>
+    <link name="${prefix}left_inner_proximal_finger_link">
+      <inertial>
+        <origin xyz="0.0243855445653369 -0.000401822810460903 -1.1420566824069E-10" rpy="0 0 0" />
+        <mass value="0.016" />
+        <inertia ixx="5.19502325832232E-07" ixy="7.543584759593E-09" ixz="7.65813786616273E-14" iyy="4.59097440769609E-06" iyz="-1.54270929787636E-13" izz="4.1679108644434E-06" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_inner_proximal_finger_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_inner_proximal_finger_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}left_inner_proximal_finger_joint" type="revolute">
+      <origin xyz="0.0925 0 -0.00745" rpy="-1.5708 1.2253 0" />
+      <parent link="${prefix}body_link" />
+      <child link="${prefix}left_inner_proximal_finger_link" />
+      <axis xyz="0 0 1" />
+      <limit lower="-1.1881" upper="0" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="-1" offset="0" />
+    </joint>
+    <link name="${prefix}left_outer_proximal_finger_link">
+      <inertial>
+        <origin xyz="0.0243855445624712 -0.000401822809673408 -1.24311944797631E-10" rpy="0 0 0" />
+        <mass value="0.04" />
+        <inertia ixx="5.19502325883244E-07" ixy="7.54358486805685E-09" ixz="7.65700304210095E-14" iyy="4.5909744080848E-06" iyz="-1.54265935098103E-13" izz="4.16791086486939E-06" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_outer_proximal_finger_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_outer_proximal_finger_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}left_outer_proximal_finger_joint" type="revolute">
+      <origin xyz="0.076 0 -0.01695" rpy="-1.5708 1.1555 0" />
+      <parent link="${prefix}body_link" />
+      <child link="${prefix}left_outer_proximal_finger_link" />
+      <axis xyz="0 0 1" />
+      <limit lower="-1.1881" upper="0" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="-1" offset="0" />
+    </joint>
+    <link name="${prefix}left_finger_tip_link">
+      <inertial>
+        <origin xyz="0.0310057860511465 -0.00897248930517944 -1.42756390379666E-07" rpy="0 0 0" />
+        <mass value="0.029" />
+        <inertia ixx="1.2025196085226E-06" ixy="2.18690676217673E-07" ixz="2.75911915012614E-11" iyy="4.11034937361417E-06" iyz="-7.96289364398671E-12" izz="3.2366059618534E-06" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/finger_tip_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_finger_tip_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <!-- CAD contact frame at the black band; +Z points into the gap. -->
+    <link name="${prefix}left_finger_tip_center_link" />
+    <joint name="${prefix}left_finger_tip_center_joint" type="fixed">
+      <origin xyz="0.04 -0.0105 0" rpy="${pi / 2} 0 0" />
+      <parent link="${prefix}left_finger_tip_link" />
+      <child link="${prefix}left_finger_tip_center_link" />
+    </joint>
+    <link name="${prefix}left_ft_sensor_link" />
+    <joint name="${prefix}left_ft_sensor_joint" type="fixed">
+      <parent link="${prefix}left_finger_tip_center_link" />
+      <child link="${prefix}left_ft_sensor_link" />
+      <origin xyz="0 0 0" rpy="0 0 ${-pi / 2}" />
+    </joint>
+    <joint name="${prefix}left_finger_tip_joint" type="revolute">
+      <origin xyz="0.054866 0.0038366 0" rpy="0 0 -1.1555" />
+      <parent link="${prefix}left_outer_proximal_finger_link" />
+      <child link="${prefix}left_finger_tip_link" />
+      <axis xyz="0 0 -1" />
+      <limit lower="-1.1881" upper="0" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="-1" offset="0" />
+    </joint>
+    <link name="${prefix}left_finger_cover_arm_link">
+      <inertial>
+        <origin xyz="0.0039854130294588 -0.002347349787784 -0.00052518086053267" rpy="0 0 0" />
+        <mass value="0.00027537849019209" />
+        <inertia ixx="2.5235132406815e-09" ixy="1.3009346333519e-09" ixz="2.1229583950377e-14" iyy="4.0192907078259e-09" iyz="3.1664296287857e-15" izz="3.789706281302e-09" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_finger_cover_arm_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_finger_cover_arm_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}left_finger_cover_arm_joint" type="revolute">
+      <origin xyz="0.0198815245313 0.00239276827753 0.0003" rpy="0 0 0.11528338255" />
+      <parent link="${prefix}left_outer_proximal_finger_link" />
+      <child link="${prefix}left_finger_cover_arm_link" />
+      <axis xyz="0 0 1" />
+      <limit lower="-1.27078338255" upper="-0.08268338255" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="1" offset="-1.27078338255" />
+    </joint>
+    <link name="${prefix}left_finger_cover_link">
+      <inertial>
+        <origin xyz="0.016025866751527 -0.0011761086190882 -0.00029255142207381" rpy="0 0 0" />
+        <mass value="0.0024" />
+        <inertia ixx="3.0723699825273e-07" ixy="3.1014452127512e-08" ixz="-7.3679428585258e-11" iyy="6.5629566633701e-07" iyz="-3.6797847903476e-11" izz="4.3098261665938e-07" />
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_finger_cover_link.dae" />
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0" />
+        <geometry>
+          <mesh filename="package://onrobot_rg2ft/meshes/left_finger_cover_link.stl" />
+        </geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}left_finger_cover_joint" type="revolute">
+      <origin xyz="0.0082499964519562 -0.0047500061623866 0" rpy="0 0 0" />
+      <parent link="${prefix}left_finger_cover_arm_link" />
+      <child link="${prefix}left_finger_cover_link" />
+      <axis xyz="0 0 1" />
+      <limit lower="0.08268338255" upper="1.27078338255" effort="10" velocity="1" />
+      <mimic joint="${prefix}right_outer_proximal_finger_joint" multiplier="-1" offset="1.27078338255" />
+    </joint>
+    <xacro:if value="${parent != ''}">
+      <joint name="${prefix}mount_joint" type="fixed">
+        <parent link="${parent}" />
+        <child link="${prefix}base_link" />
+        <origin xyz="${origin_xyz}" rpy="${origin_rpy}" />
+      </joint>
+    </xacro:if>
+  </xacro:macro>
+</robot>

@@ -1,6 +1,5 @@
 # Only the public customer-bundle inputs enter the build context.
 **
-!README.md
 !SHA256SUMS
 !BUNDLE_MANIFEST.json
 !tool-api-debs/

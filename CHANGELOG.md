@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.0.0
+
+- Add RG2-FT control over TCP and in Isaac Sim 6.2, with closing-force
+  targets, fingertip readings and IMU tilt in RViz. Mirror a real RG2-FT
+  in Isaac Sim and check unloaded conventional motion.
+- Stop conventional motion from the shared RViz panel, including after a
+  goal finishes, without deactivating the controller.
+- The realtime panel uses the [Stop service](docs/reference/messages.md#stop-before-starting-another-move)
+  and discards jogs made while stopping.
+- **Upgrade:** Task opening is now a `ros2_control` GPIO. Read
+  `GripperState.task_aperture` instead of `/joint_states` and
+  [rebuild affected nodes](docs/reference/ros-interfaces.md#updating-existing-integrations).
+- 2FG and RG: configurable fingers, detachable robot-side Quick Changer,
+  unloaded fake motion and conventional Isaac control. Configured 2FGs also
+  support conventional internal grip. MoveIt can group the fixed Quick Changer
+  meshes for faster arm planning.
+- **Evaluation only:** 3FG15/3FG25 diameter control, VG10/VGC10/VGP20 vacuum
+  control and HEX force/torque readings.
+
 ## 1.3.1
 
 - Fix RG2 and RG6 direct control launches when no namespace is specified ([#7](https://github.com/OnRobot/onrobot-ros2/pull/7)).

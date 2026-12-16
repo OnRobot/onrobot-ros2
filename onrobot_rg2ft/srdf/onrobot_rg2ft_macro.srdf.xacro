@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="onrobot_rg2ft_semantic" params="prefix:=''">
+    <group name="${prefix}gripper">
+      <joint name="${prefix}right_outer_proximal_finger_joint" />
+    </group>
+    <group_state name="open" group="${prefix}gripper">
+      <joint name="${prefix}right_outer_proximal_finger_joint" value="0" />
+    </group_state>
+    <group_state name="closed" group="${prefix}gripper">
+      <joint name="${prefix}right_outer_proximal_finger_joint" value="1.1881" />
+    </group_state>
+    <disable_collisions link1="${prefix}base_link" link2="${prefix}body_link" reason="Adjacent" />
+    <passive_joint name="${prefix}right_inner_proximal_finger_joint" />
+    <disable_collisions link1="${prefix}body_link" link2="${prefix}right_inner_proximal_finger_link" reason="Adjacent" />
+    <disable_collisions link1="${prefix}body_link" link2="${prefix}right_outer_proximal_finger_link" reason="Adjacent" />
+    <passive_joint name="${prefix}right_finger_tip_joint" />
+    <disable_collisions link1="${prefix}right_outer_proximal_finger_link" link2="${prefix}right_finger_tip_link" reason="Adjacent" />
+    <passive_joint name="${prefix}right_finger_cover_arm_joint" />
+    <disable_collisions link1="${prefix}right_outer_proximal_finger_link" link2="${prefix}right_finger_cover_arm_link" reason="Adjacent" />
+    <passive_joint name="${prefix}right_finger_cover_joint" />
+    <disable_collisions link1="${prefix}right_finger_cover_arm_link" link2="${prefix}right_finger_cover_link" reason="Adjacent" />
+    <passive_joint name="${prefix}left_inner_proximal_finger_joint" />
+    <disable_collisions link1="${prefix}body_link" link2="${prefix}left_inner_proximal_finger_link" reason="Adjacent" />
+    <passive_joint name="${prefix}left_outer_proximal_finger_joint" />
+    <disable_collisions link1="${prefix}body_link" link2="${prefix}left_outer_proximal_finger_link" reason="Adjacent" />
+    <passive_joint name="${prefix}left_finger_tip_joint" />
+    <disable_collisions link1="${prefix}left_outer_proximal_finger_link" link2="${prefix}left_finger_tip_link" reason="Adjacent" />
+    <passive_joint name="${prefix}left_finger_cover_arm_joint" />
+    <disable_collisions link1="${prefix}left_outer_proximal_finger_link" link2="${prefix}left_finger_cover_arm_link" reason="Adjacent" />
+    <passive_joint name="${prefix}left_finger_cover_joint" />
+    <disable_collisions link1="${prefix}left_finger_cover_arm_link" link2="${prefix}left_finger_cover_link" reason="Adjacent" />
+  </xacro:macro>
+</robot>

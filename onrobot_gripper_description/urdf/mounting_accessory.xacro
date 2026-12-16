@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- A dual receiver exposes two tool mating faces. A bracket exposes a robot flange. -->
+  <xacro:macro name="onrobot_mounting_accessory" params="parent kind prefix:='' xyz:='0 0 0' rpy:='0 0 0'">
+    <xacro:property name="part" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/mounting_accessories.yaml')[kind]}"/>
+    <xacro:property name="uri" value="package://onrobot_gripper_description/meshes/mounting_accessories/${part['mesh']}"/>
+    <xacro:property name="c" value="${part['center']}"/>
+    <xacro:property name="i" value="${part['inertia']}"/>
+    <link name="${prefix}mount">
+      <visual><geometry><mesh filename="${uri}.dae"/></geometry></visual>
+      <collision><geometry><mesh filename="${uri}.stl"/></geometry></collision>
+      <inertial>
+        <origin xyz="${c[0]} ${c[1]} ${c[2]}"/>
+        <mass value="${part['mass']}"/>
+        <inertia ixx="${i[0]}" ixy="${i[1]}" ixz="${i[2]}" iyy="${i[3]}" iyz="${i[4]}" izz="${i[5]}"/>
+      </inertial>
+    </link>
+    <joint name="${prefix}mount_joint" type="fixed">
+      <parent link="${parent}"/><child link="${prefix}mount"/><origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+    <xacro:macro name="onrobot_mount_port" params="port">
+      <xacro:property name="pos" value="${part['ports'][port]['xyz']}"/>
+      <xacro:property name="rot" value="${part['ports'][port]['rpy']}"/>
+      <link name="${prefix}${port}"/>
+      <joint name="${prefix}${port}_joint" type="fixed">
+        <parent link="${prefix}mount"/><child link="${prefix}${port}"/>
+        <origin xyz="${pos[0]} ${pos[1]} ${pos[2]}" rpy="${rot[0]} ${rot[1]} ${rot[2]}"/>
+      </joint>
+    </xacro:macro>
+    <xacro:if value="${kind == 'dual'}"><xacro:onrobot_mount_port port="left"/><xacro:onrobot_mount_port port="right"/></xacro:if>
+    <xacro:unless value="${kind == 'dual'}"><xacro:onrobot_mount_port port="flange"/></xacro:unless>
+  </xacro:macro>
+</robot>

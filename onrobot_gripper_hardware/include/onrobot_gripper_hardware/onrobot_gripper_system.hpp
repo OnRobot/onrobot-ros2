@@ -1,7 +1,9 @@
 #pragma once
 #include <onrobot_gripper_msgs/fault_recovery_protocol.hpp>
 
+#include "onrobot_gripper_hardware/command_sequence.hpp"
 #include "onrobot_gripper_hardware/command_stop_gate.hpp"
+#include "onrobot_gripper_hardware/internal_grip_command.hpp"
 #include "onrobot_gripper_hardware/realtime_rejection.hpp"
 
 #include <chrono>
@@ -59,6 +61,9 @@ public:
   /// action cancellation to pass Stop while the controller owns the joint.
   std::vector<hardware_interface::CommandInterface::SharedPtr>
   on_export_command_interfaces() override;
+  hardware_interface::return_type perform_command_mode_switch(
+      const std::vector<std::string> &start,
+      const std::vector<std::string> &stop) override;
 
   /// @brief Connect the Tool API session and check the initial 2FG state.
   ///
@@ -106,6 +111,8 @@ private:
   onrobot::ParallelGripperRecoveryState m_cachedRecovery{};
   uint64_t m_recoverySdkSequence{0};
   CommandStopGate command_stop_gate_;
+  ConventionalCommandClaim conventional_claim_;
+  InternalGripCommand internal_grip_command_;
   bool has_command_interface(const std::string &i_name) const;
   bool has_state_interface(const std::string &i_name) const;
   bool has_state_interface(const hardware_interface::ComponentInfo &i_joint,
@@ -116,8 +123,18 @@ private:
 
   hardware_interface::HardwareInfo m_info;
   std::unique_ptr<onrobot::ParallelGripperSession> m_session;
+  std::optional<onrobot::FingerConfigurationRequest> m_requestedFingers;
+  uint64_t m_loggedFingerConfigurationAttempt{0};
   std::unique_ptr<GripperKinematics> m_kinematics;
   onrobot::ParallelGripperState m_cachedState{};
+  onrobot::ParallelGripperContactState m_cachedContacts{};
+  // ContactSpans::SOURCE_DEVICE_COMPENSATED; exported only by the real backend.
+  double m_contactSpanSource{1.0};
+  double m_internalSpanState{0.0};
+  double m_internalSpanValidState{0.0};
+  double m_internalLimitsValidState{0.0};
+  double m_minimumInternalSpanState{0.0};
+  double m_maximumInternalSpanState{0.0};
   onrobot::ParallelGripperIdentity m_cachedIdentity{};
   std::optional<onrobot::ConventionalVelocityCalibration> m_cachedVelocityCalibration;
   RealtimeRejection m_realtimeRejection;
@@ -198,6 +215,8 @@ private:
   uint64_t m_lastRealtimeSequence{0};
   uint64_t m_lastFaultRecoverySequence{0};
   uint64_t m_pendingStopSessionSequence{0};
+  uint64_t m_pendingRealtimeStopToken{0};
+  double m_realtimeStopAck{0};
   double m_retiredPositionCommand{0.0};
   bool m_recoveryPending{false};
   bool m_conventionalRecoveryGate{false};

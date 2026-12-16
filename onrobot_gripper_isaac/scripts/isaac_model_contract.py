@@ -45,10 +45,65 @@ def load_contract(model: str) -> dict:
     return contract
 
 
+def hil_contract(model: str) -> dict:
+    """RG2-FT has a dedicated shadow rig, not a generic contact controller."""
+    if model == 'rg2ft':
+        return json.loads((package_root() / 'config' / 'rg2ft_hil.json').read_text())
+    return load_contract(model)
+
+
 def default_asset(model: str) -> Path:
     """Return the source or installed USD entry point for a model."""
     contract = load_contract(model)
     return asset_repository_root() / contract['asset_entrypoint']
+
+
+def evaluation_three_finger_asset(model: str) -> Path:
+    """Return a verified 3FG evaluation asset, without claiming catalog approval."""
+    if model not in ('3fg15', '3fg25'):
+        raise ValueError('Choose the 3fg15 or 3fg25 evaluation asset')
+    repository = asset_repository_root()
+    manifest = compatible_manifest(repository, package_root())
+    expected = {
+        'interface_revision': 1, 'support_status': 'evaluation',
+        'entrypoint': f'assets/onrobot_{model}/simready_usd/onrobot_{model}.usda',
+        'default_prim': f'/onrobot_{model}',
+        'articulation_root': f'/onrobot_{model}/Geometry/base_link',
+        'driven_joint_path': f'/onrobot_{model}/Physics/finger_angle',
+        'coordinate_dimension': 'angular', 'coordinate_unit': 'rad',
+    }
+    info = manifest.get('models', {}).get(model, {})
+    if (type(info.get('interface_revision')) is not int or
+            any(info.get(key) != value for key, value in expected.items())):
+        raise RuntimeError(f'The asset repository does not provide the required {model} '
+                           'evaluation interface. Update the assets and rebuild onrobot_gripper_isaac.')
+    verify_asset_integrity(repository, manifest)
+    return _manifest_path(repository, expected['entrypoint'])
+
+
+def rg2ft_asset() -> Path:
+    """Resolve the RG2-FT interface, independently of catalog publication."""
+    repository = asset_repository_root()
+    manifest = compatible_manifest(repository, package_root())
+    expected = {
+        'interface_revision': 2,
+        'entrypoint': 'assets/onrobot_rg2_ft/simready_usd/onrobot_rg2_ft.usda',
+        'default_prim': '/onrobot_rg2_ft',
+        'articulation_root': '/onrobot_rg2_ft/Physics/root_joint',
+        'driven_joint_path': '/onrobot_rg2_ft/Physics/right_outer_proximal_finger_joint',
+        'coordinate_dimension': 'angular', 'coordinate_unit': 'rad',
+    }
+    info = manifest.get('models', {}).get('rg2_ft', {})
+    if (type(info.get('interface_revision')) is not int or
+            info.get('support_status') not in ('supported', 'evaluation') or
+            any(info.get(k) != v for k, v in expected.items())):
+        raise RuntimeError('The assets do not provide the required RG2-FT interface. '
+                           'Update the assets and rebuild onrobot_gripper_isaac.')
+    verify_asset_integrity(repository, manifest)
+    return _manifest_path(repository, expected['entrypoint'])
+
+
+evaluation_rg2ft_asset = rg2ft_asset  # Keep the earlier evaluation entry point for callers.
 
 
 def package_version(value: str) -> tuple[int, int, int, int]:
@@ -273,9 +328,12 @@ def validate_composed_interface(stage, contract: dict) -> None:
     for name, expected in expected_joints.items():
         prim = stage.GetPrimAtPath(prefix + name)
         require(prim.GetTypeName() == expected['type'], name + ' joint type')
-        require(prim.GetAttribute('physics:jointEnabled').Get() is not False, name + ' disabled joint')
-        require(prim.GetAttribute('physics:excludeFromArticulation').Get() is not True,
-                name + ' excluded joint')
+        # RG2-FT retains two disabled inner tip loop closures in the asset.
+        excluded = expected.get('excluded', False)
+        require((prim.GetAttribute('physics:jointEnabled').Get() is False) == excluded,
+                name + ' joint enabled state')
+        require((prim.GetAttribute('physics:excludeFromArticulation').Get() is True) == excluded,
+                name + ' articulation membership')
         for side in ('0', '1'):
             targets = [str(p) for p in prim.GetRelationship('physics:body' + side).GetTargets()]
             bodies = ['/' + usd['default_prim'] + (p if p != '/' else '')
@@ -323,7 +381,8 @@ def validate_composed_interface(stage, contract: dict) -> None:
         targets = [str(p) for p in prim.GetRelationship(mimic + 'referenceJoint').GetTargets()]
         require(targets == [str(joint.GetPath())], 'follower leader ' + follower['name'])
         require(close(prim.GetAttribute(mimic + 'gearing').Get(), follower['gearing']), 'mimic gearing')
-        require(close(prim.GetAttribute(mimic + 'offset').Get(), 0.0), 'mimic offset')
+        require(close(prim.GetAttribute(mimic + 'offset').Get(), follower.get('offset_deg', 0.0)),
+                'mimic offset')
         require(not any(str(api).startswith('PhysicsDriveAPI:') for api in prim.GetAppliedSchemas()),
                 'independent follower drive')
 

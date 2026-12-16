@@ -21,11 +21,12 @@ exclude_patterns = [
 
 
 def _resolve_panel_reference(app, doctree):
-    """Resolve links to pages outside this package's rosdoc2 project."""
+    """Resolve repository links in the package's rosdoc2 output."""
     from docutils import nodes
     from sphinx import addnodes
 
     targets = {
+        '../README.md#rg2-ft-motion-and-fingertip-sensors': 'RG2FT_BRIDGE.html',
         '../../onrobot_gripper_rviz_plugins/README.md#2fg-closing-force-grip':
             '../onrobot_gripper_rviz_plugins/standard_docs/README.html#fg-closing-force-grip',
     }

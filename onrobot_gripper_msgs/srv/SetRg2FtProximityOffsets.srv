@@ -1,0 +1,9 @@
+# Distances subtracted from left/right proximity measurements, in meters.
+# Both must be finite and within 0-3.2767 m; resolution is 0.0001 m.
+# Save both together. Stop motion first. This does not run auto-calibration.
+float64 left_offset_m
+float64 right_offset_m
+---
+# True only after both values have been read back from the Compute Box.
+bool success
+string message

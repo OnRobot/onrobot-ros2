@@ -1,0 +1,22 @@
+uint8 CHANNEL_A=0
+uint8 CHANNEL_B=1
+uint8 CHANNEL_C=2
+uint8 CHANNEL_D=3
+uint8 ALL=4
+uint8 UNSPECIFIED=0
+uint8 RELEASE=1
+uint8 GRIP=2
+uint8 channel
+uint8 mode
+# Grip: whole percentage 5-60. Release: zero.
+float64 vacuum_percent
+# Ask the device to require this channel for grip. Release requires false.
+bool require_grip
+# Optional ROS clock deadline. Zero uses a 0.5 s dispatch timeout after
+# acceptance. Nonzero must be in the next 5 s; expired requests are rejected.
+builtin_interfaces/Time expires_at
+---
+# Queued, not necessarily applied. Observe the matching state sequence.
+bool accepted
+uint64 sequence
+string message

@@ -11,6 +11,7 @@
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
 #include <onrobot_gripper_msgs/diagnostic_interfaces.hpp>
 #include <onrobot_gripper_msgs/msg/gripper_state.hpp>
+#include <onrobot_gripper_msgs/msg/contact_spans.hpp>
 #include <rclcpp/timer.hpp>
 #include <rclcpp_lifecycle/state.hpp>
 #include <realtime_tools/realtime_publisher.hpp>
@@ -116,6 +117,8 @@ private:
   using StatePublisher = realtime_tools::RealtimePublisher<
       onrobot_gripper_msgs::msg::GripperState>;
   std::unique_ptr<StatePublisher> m_realtimePublisher;
+  using ContactPublisher = realtime_tools::RealtimePublisher<onrobot_gripper_msgs::msg::ContactSpans>;
+  std::unique_ptr<ContactPublisher> m_contactPublisher;
   rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr
       m_diagnosticPublisher;
   rclcpp::TimerBase::SharedPtr m_diagnosticTimer;

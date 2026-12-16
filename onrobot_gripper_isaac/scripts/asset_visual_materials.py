@@ -72,6 +72,48 @@ VISUAL_INPUTS = (
     ('roughness', 'Float'),
     ('opacity', 'Float'),
 )
+TWO_FG14_COVER_ANCHOR = '/Instances/geo_29/VisualMaterials/Mtl2'
+TWO_FG14_COVER_COLOR = (0.02, 0.02, 0.02)
+# Approved artwork grey is sRGB #7E878E. USD diffuse inputs use linear RGB.
+LOGO_COLOR = tuple(((channel / 255. + .055) / 1.055) ** 2.4 for channel in (126, 135, 142))
+LOGO_ANCHORS = {
+    '2fg7': ('/Instances/geo_39_1_1/VisualMaterials/Mtl30',),
+    '2fg14': tuple(f'/Instances/geo_{i}/VisualMaterials/Mtl21' for i in range(23, 28)),
+    'rg2': ('/Instances/geo_8_1/VisualMaterials/Mtl4_1',),
+    'rg6': tuple(f'/Instances/geo_{i}_1/VisualMaterials/Mtl8_1' for i in range(4, 9)),
+}
+
+
+def _body_cover_appearance(instances, model, UsdPhysics, UsdShade, Sdf):
+    """Keep the 2FG14 black housing band darker than its unchanged finger pads."""
+    if model != '2fg14':
+        return
+    prim = instances.GetPrimAtPath(TWO_FG14_COVER_ANCHOR)
+    material = UsdShade.Material(prim)
+    shader, _, _ = material.ComputeSurfaceSource() if material else (None, None, None)
+    if (not shader or shader.GetIdAttr().Get() != 'UsdPreviewSurface' or
+            prim.HasAPI(UsdPhysics.MaterialAPI) or any(
+                a.GetName().startswith(('physics:', 'physxMaterial:')) for a in prim.GetAttributes())):
+        raise RuntimeError('2fg14 housing band material changed; inspect its binding')
+    source = shader.GetInput('diffuseColor').GetConnectedSource()
+    if not source or source[0].GetPrim() != prim or source[1] != 'diffuseColor':
+        raise RuntimeError('2fg14 housing band no longer uses its material color input')
+    material.CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f).Set(TWO_FG14_COVER_COLOR)
+
+
+def _body_logo_appearance(instances, model, UsdPhysics, UsdShade, Sdf):
+    """Set only the grey body lettering; keep blue/white artwork unchanged."""
+    for path in LOGO_ANCHORS[model]:
+        prim = instances.GetPrimAtPath(path)
+        material = UsdShade.Material(prim)
+        shader, _, _ = material.ComputeSurfaceSource() if material else (None, None, None)
+        if (not shader or shader.GetIdAttr().Get() != 'UsdPreviewSurface' or
+                prim.HasAPI(UsdPhysics.MaterialAPI)):
+            raise RuntimeError(f'{model} body logo material changed: {path}')
+        source = shader.GetInput('diffuseColor').GetConnectedSource()
+        if not source or source[0].GetPrim() != prim or source[1] != 'diffuseColor':
+            raise RuntimeError(f'{model} body logo no longer uses its material color input: {path}')
+        material.CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f).Set(LOGO_COLOR)
 
 
 def _rg_pad_appearance(instances, model: str, UsdPhysics, UsdShade, Sdf) -> dict:
@@ -182,6 +224,8 @@ def author_housing_appearance(entrypoint: Path, model: str) -> dict:
     material.CreateSurfaceOutput().ConnectToSource(
         shader.CreateOutput('surface', Sdf.ValueTypeNames.Token))
     pad_appearance = _rg_pad_appearance(instances, model, UsdPhysics, UsdShade, Sdf)
+    _body_cover_appearance(instances, model, UsdPhysics, UsdShade, Sdf)
+    _body_logo_appearance(instances, model, UsdPhysics, UsdShade, Sdf)
     for prim in anchors:
         prim.GetReferences().SetReferences([
             Sdf.Reference('./materials.usda', MATERIAL_PATH)])

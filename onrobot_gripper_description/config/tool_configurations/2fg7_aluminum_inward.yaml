@@ -1,0 +1,17 @@
+schema_version: 1
+kind: standard
+name: 2fg7_aluminum_inward
+revision: 1
+model: 2fg7
+mounting: inward
+fingertip: standard_aluminum
+device_settings: {finger_length_m: 0.0085, finger_height_m: 0.045, fingertip_offset_m: 0.0025}
+planning_profile: ../planning_profiles/2fg7_aluminum_inward.yaml
+internal_contact_offsets: {left: 0.005, right: 0.005}
+resources:
+  body: ../../../onrobot_2fg7/meshes/base_link.dae
+  body_low: ../../../onrobot_2fg7/meshes/base_link_low.dae
+  body_collision: ../../../onrobot_2fg7/meshes/base_link.STL
+  finger_base: ../../../onrobot_2fg7/meshes/finger_base_link.STL
+  fingertip_visual: ../../../onrobot_2fg7/meshes/aluminum_fingertip_link.dae
+  fingertip_collision: ../../../onrobot_2fg7/meshes/aluminum_fingertip_link.STL

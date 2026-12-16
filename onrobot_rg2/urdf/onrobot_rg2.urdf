@@ -1,813 +1,1757 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
-     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
-     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
-<robot
-  name="onrobot_rg2">
-  <link
-    name="base_link">
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="onrobot_rg2">
+  <link name="base_link">
     <inertial>
-      <origin
-        xyz="-0.00131198418656629 -0.000556731965880301 0.0176321259155524"
-        rpy="0 0 0" />
-      <mass
-        value="0.193451999968638" />
-      <inertia
-        ixx="5.90803630433479E-05"
-        ixy="-1.71397505073997E-08"
-        ixz="3.54830418963831E-07"
-        iyy="5.66555282982983E-05"
-        iyz="-1.97668620237827E-07"
-        izz="9.97553228051711E-05" />
+      <origin rpy="0 0 0" xyz="-0.00131198418656629 -0.000556731965880301 0.0176321259155524" />
+      <mass value="0.263" />
+      <inertia ixx="5.90803630433479E-05" ixy="-1.71397505073997E-08" ixz="3.54830418963831E-07" iyy="5.66555282982983E-05" iyz="-1.97668620237827E-07" izz="9.97553228051711E-05" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin rpy="3.141592653589793 0 3.141592653589793" xyz="0 0 0.01384" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/base_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/base_link.dae" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
-      </material>
     </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+    <visual name="tool_side_qc_parts">
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/base_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/tool_side_qc_parts.dae" />
+      </geometry>
+    </visual>
+    <collision name="base_collision_0">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_1">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_2">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_02.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_3">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_03.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_4">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_04.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_5">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_05.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_6">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_06.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_7">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_07.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_8">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_08.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_9">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_09.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_10">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_10.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_11">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_11.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_12">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_12.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_13">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_13.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_14">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_14.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_15">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_15.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_16">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_16.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_17">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_17.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_18">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_18.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_19">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_19.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_20">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_20.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_21">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_21.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_22">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_22.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_23">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_23.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_24">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_24.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_25">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_25.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_26">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_26.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_27">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_27.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_28">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_28.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_29">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_29.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_30">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_30.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_31">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_31.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_32">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_32.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_33">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_001_00_33.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_34">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_002_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_35">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_002_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_36">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_003_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_37">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_003_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_38">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_006_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_39">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_006_01_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_40">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_006_01_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_41">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_008_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_42">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_008_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_43">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_009_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_44">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_009_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_45">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_011_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_46">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_011_01_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_47">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_011_02_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_48">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_012_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_49">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_012_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_50">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_013_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_51">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_013_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_52">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_014_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_53">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_014_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_54">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_015_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_55">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/component_015_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_56">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_000.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_57">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_001.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_58">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_002.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_59">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_003.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_60">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_004.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_61">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_005.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_62">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_006.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_63">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_007.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_64">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_008.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_65">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_009.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_66">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_010.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_67">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_011.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_68">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_012.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_69">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_013.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_70">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_014.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_71">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_015.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_72">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_016.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_73">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_017.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_74">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_018.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_75">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_019.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_76">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_020.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_77">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_021.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_78">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_022.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_79">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_023.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_80">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_024.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_81">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_025.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_82">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_026.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_83">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_027.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_84">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_028.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_85">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_029.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_86">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_030.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_87">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_031.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_88">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_032.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_89">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_033.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_90">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_034.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_91">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_035.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_92">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_036.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_93">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_037.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_94">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_038.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_95">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_039.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_96">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_040.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_97">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_041.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_98">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_042.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_99">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_043.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_100">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_044.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_101">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_045.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_102">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_046.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_103">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_047.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_104">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_048.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_105">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_049.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_106">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_050.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_107">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_051.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_108">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_052.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_109">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_053.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_110">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_054.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_111">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_055.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_112">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_056.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_113">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_057.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_114">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_058.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_115">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_059.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_116">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_060.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_117">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_061.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_118">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_062.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_119">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_063.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_120">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_064.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_121">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_065.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_122">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_066.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_123">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_067.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_124">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_068.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_125">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_069.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_126">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_070.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_127">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_071.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_128">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_072.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_129">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_073.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_130">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_074.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_131">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_075.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_132">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_076.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_133">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_077.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_134">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_078.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_135">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_079.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_136">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_080.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_137">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_081.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_138">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_082.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_139">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_083.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_140">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_084.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_141">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_085.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_142">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_086.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_143">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_087.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_144">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_088.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_145">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_089.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_146">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_090.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_147">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_091.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_148">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_092.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_149">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_093.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_150">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_094.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_151">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_095.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_152">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_096.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_153">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_097.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_154">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_098.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_155">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_099.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_156">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_100.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_157">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_101.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_158">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_102.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_159">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_103.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_160">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_104.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_161">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_105.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_162">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_106.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_163">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_107.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_164">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_108.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_165">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_109.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_166">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_110.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_167">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_111.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_168">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_112.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_169">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_113.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_170">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_114.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_171">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_115.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_172">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_116.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_173">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_117.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_174">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_118.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_175">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_119.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_176">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_120.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_177">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_121.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_178">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_122.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_179">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_123.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_180">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_124.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_181">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_125.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_182">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_126.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_183">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_127.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_184">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_128.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_185">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_129.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_186">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_130.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_187">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_131.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_188">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_132.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_189">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_133.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_190">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_134.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_191">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_135.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_192">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_136.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_193">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_137.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_194">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_138.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_195">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_139.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_196">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_140.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_197">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_141.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_198">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_142.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_199">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_143.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_200">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_144.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_201">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_145.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_202">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_146.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_203">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_147.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_204">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_148.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_205">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/housing_149.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_206">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/screw_101014_0.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_207">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/screw_101014_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_208">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/screw_102791_0.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_209">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/screw_102791_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_210">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/screw_102792_0.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_211">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/screw_102792_1.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_212">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/screw_102793_0.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_collision_213">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/base_collisions/screw_102793_1.stl" />
+      </geometry>
+    </collision>
+    <visual name="robot_side_qc">
+      <origin rpy="3.141592653589793 0 3.141592653589793" xyz="0 0 0.01384" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/robot_side_qc.dae" />
+      </geometry>
+    </visual>
+    <collision name="robot_side_qc_collision_0">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_000_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_1">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_000_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_2">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_004_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_3">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_004_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_4">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_005_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_5">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_005_00_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_6">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_005_00_02.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_7">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_005_00_03.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_8">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_005_00_04.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_9">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_007_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_10">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_010_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_11">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_016_00_00.stl" />
+      </geometry>
+    </collision>
+    <collision name="robot_side_qc_collision_12">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="package://onrobot_rg2/meshes/receiver_collisions/component_016_00_01.stl" />
       </geometry>
     </collision>
   </link>
-  <link
-    name="body_link">
+  <link name="body_link">
     <inertial>
-      <origin
-        xyz="0.0361404290088884 -4.28195287969727E-05 -5.16032341026391E-05"
-        rpy="0 0 0" />
-      <mass
-        value="0.463836579743255" />
-      <inertia
-        ixx="0.000112619382113841"
-        ixy="-2.64039125247071E-06"
-        ixz="4.11872244580003E-07"
-        iyy="0.000394091945870666"
-        iyz="2.70518016902612E-08"
-        izz="0.000318367398754903" />
+      <origin xyz="0.0361404290088884 -4.28195287969727E-05 -5.16032341026391E-05" rpy="0 0 0" />
+      <mass value="0.463836579743255" />
+      <inertia ixx="0.000112619382113841" ixy="-2.64039125247071E-06" ixz="4.11872244580003E-07" iyy="0.000394091945870666" iyz="2.70518016902612E-08" izz="0.000318367398754903" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/body_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/body_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="1 1 1 1" />
+      <material name="">
+        <color rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/body_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/body_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="body_joint"
-    type="fixed">
-    <origin
-      xyz="0 0 0.04734"
-      rpy="0 -1.5707963267949 0" />
-    <parent
-      link="base_link" />
-    <child
-      link="body_link" />
+  <joint name="body_joint" type="fixed">
+    <origin xyz="0 0 0.04734" rpy="0 -1.5707963267949 0" />
+    <parent link="base_link" />
+    <child link="body_link" />
   </joint>
-
-
-  <!-- ================= right_outer_proximal_finger_link ================= -->
-
-  <link
-    name="right_outer_proximal_finger_link">
+  <link name="right_outer_proximal_finger_link">
     <inertial>
-      <origin
-        xyz="0.0549431524395903 -0.00249999999999203 0.000300000004998558"
-        rpy="0 0 0" />
-      <mass
-        value="0.000949825473476506" />
-      <inertia
-        ixx="4.40551301449513E-09"
-        ixy="2.09495677045624E-24"
-        ixz="2.06150514093411E-24"
-        iyy="4.40551301449514E-09"
-        iyz="-7.79803711667657E-24"
-        izz="6.16606121744734E-09" />
+      <origin xyz="0.0549431524395903 -0.00249999999999203 0.000300000004998558" rpy="0 0 0" />
+      <mass value="0.04" />
+      <inertia ixx="4.40551301449513E-09" ixy="2.09495677045624E-24" ixz="2.06150514093411E-24" iyy="4.40551301449514E-09" iyz="-7.79803711667657E-24" izz="6.16606121744734E-09" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0.0003" rpy="0 0 -0.11528338255" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_outer_proximal_finger_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_outer_proximal_finger_link.dae" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="1 1 1 1" />
-      </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_outer_proximal_finger_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_outer_proximal_finger_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="finger_joint"
-    type="revolute">
-    <origin
-      xyz="0.076 0 0.01695"
-      rpy="1.5708 0 0" />
-    <parent
-      link="body_link" />
-    <child
-      link="right_outer_proximal_finger_link" />
-    <axis
-      xyz="0 0 1" />
-    <limit
-      lower="0"
-      upper="1.22277767395"
-      effort="140"
-      velocity="3.14" />
+  <joint name="finger_joint" type="revolute">
+    <origin xyz="0.076 0 0.01695" rpy="1.5708 0 0" />
+    <parent link="body_link" />
+    <child link="right_outer_proximal_finger_link" />
+    <axis xyz="0 0 1" />
+    <limit lower="0" upper="1.22277767395" effort="140" velocity="3.14" />
   </joint>
-
-  <!-- ================= right finger cover ================= -->
-
-  <link
-    name="right_finger_cover_arm_link">
+  <link name="right_finger_cover_arm_link">
     <inertial>
-      <origin
-        xyz="0.00402747500688258 -0.00226575451595132 7.49786625480784E-05"
-        rpy="0 0 0" />
-      <mass
-        value="0.000275378490192093" />
-      <inertia
-        ixx="2.51597692156251E-09"
-        ixy="1.29593094681286E-09"
-        ixz="-2.29982206511419E-14"
-        iyy="4.0362519379352E-09"
-        iyz="1.60986576546714E-14"
-        izz="3.79488588774442E-09" />
+      <origin xyz="0.00402747500688258 -0.00226575451595132 7.49786625480784E-05" rpy="0 0 0" />
+      <mass value="0.000275378490192093" />
+      <inertia ixx="2.51597692156251E-09" ixy="1.29593094681286E-09" ixz="-2.29982206511419E-14" iyy="4.0362519379352E-09" iyz="1.60986576546714E-14" izz="3.79488588774442E-09" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_finger_cover_arm_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_finger_cover_arm_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
+      <material name="">
+        <color rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_finger_cover_arm_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_finger_cover_arm_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="right_finger_cover_arm_joint"
-    type="continuous">
-    <origin
-      xyz="0.0200247913038149 8.99497540430838E-05 0"
-      rpy="0 0 0" />
-    <parent
-      link="right_outer_proximal_finger_link" />
-    <child
-      link="right_finger_cover_arm_link" />
-    <axis
-      xyz="0 0 1" />
-    <mimic
-      joint="finger_joint"
-      multiplier="-1"
-      offset="0" />
+  <joint name="right_finger_cover_arm_joint" type="continuous">
+    <origin xyz="0.0200247913038149 8.99497540430838E-05 0" rpy="0 0 0" />
+    <parent link="right_outer_proximal_finger_link" />
+    <child link="right_finger_cover_arm_link" />
+    <axis xyz="0 0 1" />
+    <mimic joint="finger_joint" multiplier="-1" offset="0" />
   </joint>
-  <link
-    name="right_finger_cover_link">
+  <link name="right_finger_cover_link">
     <inertial>
-      <origin
-        xyz="0.0160456742219451 -0.00117289097565787 0.000299987923847552"
-        rpy="0 0 0" />
-      <mass
-        value="0.00238596228059738" />
-      <inertia
-        ixx="4.39898697731722E-08"
-        ixy="3.09574885566677E-08"
-        ixz="7.78954430157744E-14"
-        iyy="3.9272551878155E-07"
-        iyz="-5.00980257567142E-14"
-        izz="4.310453229369E-07" />
+      <origin xyz="0.0160456742219451 -0.00117289097565787 0.000299987923847552" rpy="0 0 0" />
+      <mass value="0.0024" />
+      <inertia ixx="4.39898697731722E-08" ixy="3.09574885566677E-08" ixz="7.78954430157744E-14" iyy="3.9272551878155E-07" iyz="-5.00980257567142E-14" izz="4.310453229369E-07" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_finger_cover_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_finger_cover_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
+      <material name="">
+        <color rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_finger_cover_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_finger_cover_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="right_finger_cover_joint"
-    type="continuous">
-    <origin
-      xyz="0.0082499964519562 -0.0047500061623866 0"
-      rpy="0 0 0" />
-    <parent
-      link="right_finger_cover_arm_link" />
-    <child
-      link="right_finger_cover_link" />
-    <axis
-      xyz="0 0 1" />
-    <mimic
-      joint="finger_joint"
-      multiplier="1"
-      offset="0" />
+  <joint name="right_finger_cover_joint" type="continuous">
+    <origin xyz="0.0082499964519562 -0.0047500061623866 0" rpy="0 0 0" />
+    <parent link="right_finger_cover_arm_link" />
+    <child link="right_finger_cover_link" />
+    <axis xyz="0 0 1" />
+    <mimic joint="finger_joint" multiplier="1" offset="0" />
   </joint>
-
-  <!-- ================= right_finger_base_link ================= -->
-
-  <link
-    name="right_finger_base_link">
+  <link name="right_finger_base_link">
     <inertial>
-      <origin
-        xyz="0.0190391495388182 -0.00734945969008528 0.000300005016238398"
-        rpy="0 0 0" />
-      <mass
-        value="0.0113435416196245" />
-      <inertia
-        ixx="3.81411331619534E-07"
-        ixy="5.77709795343558E-07"
-        ixz="1.00938104078554E-13"
-        iyy="2.42489387459591E-06"
-        iyz="2.12234135605753E-13"
-        izz="2.56166646481153E-06" />
+      <origin xyz="0.0190391495388182 -0.00734945969008528 0.000300005016238398" rpy="0 0 0" />
+      <mass value="0.0113435416196245" />
+      <inertia ixx="3.81411331619534E-07" ixy="5.77709795343558E-07" ixz="1.00938104078554E-13" iyy="2.42489387459591E-06" iyz="2.12234135605753E-13" izz="2.56166646481153E-06" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_finger_base_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_finger_base_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="1 1 1 1" />
+      <material name="">
+        <color rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_finger_base_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_finger_base_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="right_finger_base_joint"
-    type="continuous">
-    <origin
-      xyz="0.0549431524395901 -0.00249999999999208 0"
-      rpy="0 0 0" />
-    <parent
-      link="right_outer_proximal_finger_link" />
-    <child
-      link="right_finger_base_link" />
-    <axis
-      xyz="0 0 1" />
-    <mimic
-      joint="finger_joint"
-      multiplier="-1"
-      offset="0" />
+  <joint name="right_finger_base_joint" type="continuous">
+    <origin xyz="0.0549431524395901 -0.00249999999999208 0" rpy="0 0 0" />
+    <parent link="right_outer_proximal_finger_link" />
+    <child link="right_finger_base_link" />
+    <axis xyz="0 0 1" />
+    <mimic joint="finger_joint" multiplier="-1" offset="0" />
   </joint>
-
-  <!-- ================= right fingertip link ================= -->
-
-  <link
-    name="right_finger_tip_link">
+  <link name="right_finger_tip_link">
     <inertial>
-      <origin
-        xyz="0.000874448371820824 -2.28131673908659E-09 0.000216515486391504"
-        rpy="0 0 0" />
-      <mass
-        value="0.004350525975552" />
-      <inertia
-        ixx="1.83172636303896E-07"
-        ixy="4.94040580376697E-14"
-        ixz="3.25324283899849E-09"
-        iyy="3.17534542484979E-07"
-        iyz="-1.30290439090972E-13"
-        izz="4.52560677067772E-07" />
+      <origin xyz="0.000874448371820824 -2.28131673908659E-09 0.000216515486391504" rpy="0 0 0" />
+      <mass value="0.004350525975552" />
+      <inertia ixx="1.83172636303896E-07" ixy="4.94040580376697E-14" ixz="3.25324283899849E-09" iyy="3.17534542484979E-07" iyz="-1.30290439090972E-13" izz="4.52560677067772E-07" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/fingertip_standard_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/fingertip_standard_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
+      <material name="">
+        <color rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/fingertip_standard_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/fingertip_standard_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="right_finger_tip_joint"
-    type="fixed">
-    <origin
-      xyz="0.0365000000000001 -0.0144999999999998 0.0003000000049987"
-      rpy="1.5707963267949 0 0" />
-    <parent
-      link="right_finger_base_link" />
-    <child
-      link="right_finger_tip_link" />
-    <axis
-      xyz="0 0 0" />
+  <joint name="right_finger_tip_joint" type="fixed">
+    <origin xyz="0.0365000000000001 -0.0144999999999998 0.0003000000049987" rpy="1.5707963267949 0 0" />
+    <parent link="right_finger_base_link" />
+    <child link="right_finger_tip_link" />
+    <axis xyz="0 0 0" />
   </joint>
-
-  <!-- ================= left_outer_proximal_finger_link ================= -->
-
-  <link
-    name="left_outer_proximal_finger_link">
+  <link name="left_outer_proximal_finger_link">
     <inertial>
-      <origin
-        xyz="0.0549431524395895 -0.00249999999999233 -0.000300000004998667"
-        rpy="0 0 0" />
-      <mass
-        value="0.000949825473476506" />
-      <inertia
-        ixx="4.40551301449514E-09"
-        ixy="-5.35328244924947E-24"
-        ixz="2.43481133533544E-24"
-        iyy="4.40551301449513E-09"
-        iyz="5.10866980805369E-25"
-        izz="6.16606121744734E-09" />
+      <origin xyz="0.0549431524395895 -0.00249999999999233 -0.000300000004998667" rpy="0 0 0" />
+      <mass value="0.04" />
+      <inertia ixx="4.40551301449514E-09" ixy="-5.35328244924947E-24" ixz="2.43481133533544E-24" iyy="4.40551301449513E-09" iyz="5.10866980805369E-25" izz="6.16606121744734E-09" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 -0.0003" rpy="0 0 -0.11528338255" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_outer_proximal_finger_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_outer_proximal_finger_link.dae" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="1 1 1 1" />
-      </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_outer_proximal_finger_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_outer_proximal_finger_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="left_outer_proximal_finger_joint"
-    type="revolute">
-    <origin
-      xyz="0.0759999999999999 0 -0.0170499999950017"
-      rpy="-1.5707963267949 0 0" />
-    <parent
-      link="body_link" />
-    <child
-      link="left_outer_proximal_finger_link" />
-    <axis
-      xyz="0 0 1" />
-    <limit
-      lower="0"
-      upper="0"
-      effort="0"
-      velocity="0" />
-    <mimic
-      joint="finger_joint"
-      multiplier="1"
-      offset="0" />
+  <joint name="left_outer_proximal_finger_joint" type="revolute">
+    <origin xyz="0.0759999999999999 0 -0.0170499999950017" rpy="-1.5707963267949 0 0" />
+    <parent link="body_link" />
+    <child link="left_outer_proximal_finger_link" />
+    <axis xyz="0 0 1" />
+    <limit lower="0" upper="0" effort="0" velocity="0" />
+    <mimic joint="finger_joint" multiplier="1" offset="0" />
   </joint>
-
-  <!-- ================= left finger cover================= -->
-
-  <link
-    name="left_finger_cover_arm_link">
+  <link name="left_finger_cover_arm_link">
     <inertial>
-      <origin
-        xyz="0.00398155371535758 -0.00234551241087921 -0.000524978662517488"
-        rpy="0 0 0" />
-      <mass
-        value="0.0002753784901893" />
-      <inertia
-        ixx="2.52764072470494E-09"
-        ixy="1.30270225418703E-09"
-        ixz="2.54692664978612E-14"
-        iyy="4.02458813479656E-09"
-        iyz="-1.18068992924501E-14"
-        izz="3.79488588772191E-09" />
+      <origin xyz="0.00398155371535758 -0.00234551241087921 -0.000524978662517488" rpy="0 0 0" />
+      <mass value="0.0002753784901893" />
+      <inertia ixx="2.52764072470494E-09" ixy="1.30270225418703E-09" ixz="2.54692664978612E-14" iyy="4.02458813479656E-09" iyz="-1.18068992924501E-14" izz="3.79488588772191E-09" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_finger_cover_arm_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_finger_cover_arm_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
+      <material name="">
+        <color rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_finger_cover_arm_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_finger_cover_arm_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="left_finger_cover_arm_joint"
-    type="continuous">
-    <origin
-      xyz="0.0200247913038149 8.99497540546232E-05 0"
-      rpy="0 0 0" />
-    <parent
-      link="left_outer_proximal_finger_link" />
-    <child
-      link="left_finger_cover_arm_link" />
-    <axis
-      xyz="0 0 1" />
-    <mimic
-      joint="finger_joint"
-      multiplier="-1"
-      offset="0" />
+  <joint name="left_finger_cover_arm_joint" type="continuous">
+    <origin xyz="0.0200247913038149 8.99497540546232E-05 0" rpy="0 0 0" />
+    <parent link="left_outer_proximal_finger_link" />
+    <child link="left_finger_cover_arm_link" />
+    <axis xyz="0 0 1" />
+    <mimic joint="finger_joint" multiplier="-1" offset="0" />
   </joint>
-  <link
-    name="left_finger_cover_link">
+  <link name="left_finger_cover_link">
     <inertial>
-      <origin
-        xyz="0.0160456222550394 -0.00117286244301727 -0.010813408882006"
-        rpy="0 0 0" />
-      <mass
-        value="0.00119298249046695" />
-      <inertia
-        ixx="2.1995729016884E-08"
-        ixy="1.5479102227688E-08"
-        ixz="-1.63237337618954E-09"
-        iyy="1.96363375879819E-07"
-        iyz="-2.13914442228796E-11"
-        izz="2.15524077561246E-07" />
+      <origin xyz="0.0160456222550394 -0.00117286244301727 -0.010813408882006" rpy="0 0 0" />
+      <mass value="0.0024" />
+      <inertia ixx="2.1995729016884E-08" ixy="1.5479102227688E-08" ixz="-1.63237337618954E-09" iyy="1.96363375879819E-07" iyz="-2.13914442228796E-11" izz="2.15524077561246E-07" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_finger_cover_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_finger_cover_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
+      <material name="">
+        <color rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_finger_cover_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_finger_cover_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="left_finger_cover_joint"
-    type="continuous">
-    <origin
-      xyz="0.00825 -0.00475 0"
-      rpy="0 0 0" />
-    <parent
-      link="left_finger_cover_arm_link" />
-    <child
-      link="left_finger_cover_link" />
-    <axis
-      xyz="0 0 1" />
-    <mimic
-      joint="finger_joint"
-      multiplier="1"
-      offset="0" />
+  <joint name="left_finger_cover_joint" type="continuous">
+    <origin xyz="0.00825 -0.00475 0" rpy="0 0 0" />
+    <parent link="left_finger_cover_arm_link" />
+    <child link="left_finger_cover_link" />
+    <axis xyz="0 0 1" />
+    <mimic joint="finger_joint" multiplier="1" offset="0" />
   </joint>
-
-  <!-- ================= left_finger_base_link ================= -->
-
-  <link
-    name="left_finger_base_link">
+  <link name="left_finger_base_link">
     <inertial>
-      <origin
-        xyz="0.0190391495388169 -0.00734945969008521 -0.000299994993758702"
-        rpy="0 0 0" />
-      <mass
-        value="0.0113435416196245" />
-      <inertia
-        ixx="3.81411331619531E-07"
-        ixy="5.77709795343554E-07"
-        ixz="1.00938103147903E-13"
-        iyy="2.42489387459591E-06"
-        iyz="2.12234135747528E-13"
-        izz="2.56166646481153E-06" />
+      <origin xyz="0.0190391495388169 -0.00734945969008521 -0.000299994993758702" rpy="0 0 0" />
+      <mass value="0.0113435416196245" />
+      <inertia ixx="3.81411331619531E-07" ixy="5.77709795343554E-07" ixz="1.00938103147903E-13" iyy="2.42489387459591E-06" iyz="2.12234135747528E-13" izz="2.56166646481153E-06" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_finger_base_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_finger_base_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="1 1 1 1" />
+      <material name="">
+        <color rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_finger_base_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_finger_base_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="left_finger_base_joint"
-    type="continuous">
-    <origin
-      xyz="0.054943 -0.0025 0"
-      rpy="0 0 0" />
-    <parent
-      link="left_outer_proximal_finger_link" />
-    <child
-      link="left_finger_base_link" />
-    <axis
-      xyz="0 0 1" />
-    <mimic
-      joint="finger_joint"
-      multiplier="-1"
-      offset="0" />
+  <joint name="left_finger_base_joint" type="continuous">
+    <origin xyz="0.054943 -0.0025 0" rpy="0 0 0" />
+    <parent link="left_outer_proximal_finger_link" />
+    <child link="left_finger_base_link" />
+    <axis xyz="0 0 1" />
+    <mimic joint="finger_joint" multiplier="-1" offset="0" />
   </joint>
-
-  <!-- ================= left fingertip link ================= -->
-
-
-  <link
-    name="left_finger_tip_link">
+  <link name="left_finger_tip_link">
     <inertial>
-      <origin
-        xyz="0.000874448371820741 -2.28131705811308E-09 0.000216515486523525"
-        rpy="0 0 0" />
-      <mass
-        value="0.004350525975552" />
-      <inertia
-        ixx="1.83172636303896E-07"
-        ixy="4.94040582806086E-14"
-        ixz="3.2532428389988E-09"
-        iyy="3.1753454248498E-07"
-        iyz="-1.30290438241341E-13"
-        izz="4.52560677067773E-07" />
+      <origin xyz="0.000874448371820741 -2.28131705811308E-09 0.000216515486523525" rpy="0 0 0" />
+      <mass value="0.004350525975552" />
+      <inertia ixx="1.83172636303896E-07" ixy="4.94040582806086E-14" ixz="3.2532428389988E-09" iyy="3.1753454248498E-07" iyz="-1.30290438241341E-13" izz="4.52560677067773E-07" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/fingertip_standard_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/fingertip_standard_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
+      <material name="">
+        <color rgba="0.501960784313725 0.501960784313725 0.501960784313725 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/fingertip_standard_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/fingertip_standard_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="left_finger_tip_joint"
-    type="fixed">
-    <origin
-      xyz="0.0365 -0.0145 -0.0003"
-      rpy="1.5708 0 0" />
-    <parent
-      link="left_finger_base_link" />
-    <child
-      link="left_finger_tip_link" />
-    <axis
-      xyz="0 0 0" />
+  <joint name="left_finger_tip_joint" type="fixed">
+    <origin xyz="0.0365 -0.0145 -0.0003" rpy="1.5708 0 0" />
+    <parent link="left_finger_base_link" />
+    <child link="left_finger_tip_link" />
+    <axis xyz="0 0 0" />
   </joint>
-
-  
-  <!-- ================= right_inner_proximal_finger_link ================= -->
-
-  <link
-    name="right_inner_proximal_finger_link">
+  <link name="right_inner_proximal_finger_link">
     <inertial>
-      <origin
-        xyz="0.0243420753391578 -0.00150984138335663 -1.14846121206326E-10"
-        rpy="0 0 0" />
-      <mass
-        value="0.0110525137434334" />
-      <inertia
-        ixx="5.28599526468673E-07"
-        ixy="1.92388035358472E-07"
-        ixz="7.0084725912438E-14"
-        iyy="4.58187718349257E-06"
-        iyz="-1.5791947291098E-13"
-        izz="4.16791084165572E-06" />
+      <origin xyz="0.0243420753391578 -0.00150984138335663 -1.14846121206326E-10" rpy="0 0 0" />
+      <mass value="0.016" />
+      <inertia ixx="5.28599526468673E-07" ixy="1.92388035358472E-07" ixz="7.0084725912438E-14" iyy="4.58187718349257E-06" iyz="-1.5791947291098E-13" izz="4.16791084165572E-06" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 -0.045470212416997" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_inner_proximal_finger_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_inner_proximal_finger_link.dae" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="1 1 1 1" />
-      </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/left_inner_proximal_finger_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/left_inner_proximal_finger_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="right_inner_proximal_finger_joint"
-    type="continuous">
-    <origin
-      xyz="0.0925000000000006 0 0.0074500000049881"
-      rpy="1.57079632679489 0 0" />
-    <parent
-      link="body_link" />
-    <child
-      link="right_inner_proximal_finger_link" />
-    <axis
-      xyz="0 0 1" />
-    <mimic
-      joint="finger_joint"
-      multiplier="1"
-      offset="0" />
+  <joint name="right_inner_proximal_finger_joint" type="continuous">
+    <origin xyz="0.0925000000000006 0 0.0074500000049881" rpy="1.57079632679489 0 0" />
+    <parent link="body_link" />
+    <child link="right_inner_proximal_finger_link" />
+    <axis xyz="0 0 1" />
+    <mimic joint="finger_joint" multiplier="1" offset="0" />
   </joint>
-
-  <!-- ================= left_inner_proximal_finger_link ================= -->
-  
-  <link
-    name="left_inner_proximal_finger_link">
+  <link name="left_inner_proximal_finger_link">
     <inertial>
-      <origin
-        xyz="0.0243420753391564 -0.00150984138331514 -1.19857137688403E-10"
-        rpy="0 0 0" />
-      <mass
-        value="0.0110525137434334" />
-      <inertia
-        ixx="5.28599526468524E-07"
-        ixy="1.92388035356887E-07"
-        ixz="7.00847294261671E-14"
-        iyy="4.58187718349272E-06"
-        iyz="-1.57919476311131E-13"
-        izz="4.16791084165572E-06" />
+      <origin xyz="0.0243420753391564 -0.00150984138331514 -1.19857137688403E-10" rpy="0 0 0" />
+      <mass value="0.016" />
+      <inertia ixx="5.28599526468524E-07" ixy="1.92388035356887E-07" ixz="7.00847294261671E-14" iyy="4.58187718349272E-06" iyz="-1.57919476311131E-13" izz="4.16791084165572E-06" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 -0.045470212416997" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_inner_proximal_finger_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_inner_proximal_finger_link.dae" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="1 1 1 1" />
-      </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_rg2/meshes/right_inner_proximal_finger_link.STL" />
+        <mesh filename="package://onrobot_rg2/meshes/right_inner_proximal_finger_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="left_inner_proximal_finger_joint"
-    type="continuous">
-    <origin
-      xyz="0.0925 0 -0.00754999999500211"
-      rpy="-1.5707963267949 0 0" />
-    <parent
-      link="body_link" />
-    <child
-      link="left_inner_proximal_finger_link" />
-    <axis
-      xyz="0 0 1" />
-    <mimic
-      joint="finger_joint"
-      multiplier="1"
-      offset="0" />
+  <joint name="left_inner_proximal_finger_joint" type="continuous">
+    <origin xyz="0.0925 0 -0.00754999999500211" rpy="-1.5707963267949 0 0" />
+    <parent link="body_link" />
+    <child link="left_inner_proximal_finger_link" />
+    <axis xyz="0 0 1" />
+    <mimic joint="finger_joint" multiplier="1" offset="0" />
+  </joint>
+  <link name="tool_side_qc_mount" />
+  <joint name="tool_side_qc_mount_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="tool_side_qc_mount" />
+    <origin rpy="0 0 0" xyz="0 0 0.01364" />
   </joint>
 </robot>

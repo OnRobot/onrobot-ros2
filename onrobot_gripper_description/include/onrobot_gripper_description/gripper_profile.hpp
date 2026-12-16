@@ -187,6 +187,14 @@ public:
   /// @throws ProfileError for NaN, infinity or a value outside the safe range.
   double apertureToPlanningJoint(double aperture) const;
 
+  /// Adapt the canonical RG X profile to the full-open stop stored as float degrees in USD.
+  GripperProfile withIsaacRgXLimits() const;
+
+  /// Restrict the usable aperture, preserving the physical map and its endpoint encoding.
+  GripperProfile withSafeAperture(Domain aperture) const;
+  /// Return whether the canonical map uses the native USD endpoint encoding.
+  bool usesIsaacRgXLimits() const noexcept;
+
   /// Serialize resolved data as stable YAML with a fixed key order and hash.
   std::string resolvedYaml() const;
 

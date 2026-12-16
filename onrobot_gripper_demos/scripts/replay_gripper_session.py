@@ -15,13 +15,28 @@ import tempfile
 import time
 from pathlib import Path
 
+import yaml
+from onrobot_gripper_demos.rviz_layout import (
+    ROBOT_MODEL, SYNCHRONIZED_ROBOT_MODEL, prefix_robot_model,
+)
 
-MODELS = ('2fg7', '2fg14', 'rg2', 'rg6')
+MODELS = ('2fg7', '2fg14', 'rg2', 'rg6', '3fg15', '3fg25', 'rg2ft')
 TOPIC_SUFFIXES = (
     'joint_states',
     'gripper_state_broadcaster/state',
     'realtime_controller/state',
     'parallel_gripper_limit_broadcaster/values',
+    'diagnostics',
+)
+RG2FT_TOPIC_SUFFIXES = TOPIC_SUFFIXES + (
+    'rg2ft/state', 'rg2ft/imu_state', 'rg2ft/imu', 'rg2ft/sensor_settings',
+    'rg2ft/left_force_torque', 'rg2ft/right_force_torque',
+)
+THREE_FINGER_TOPIC_SUFFIXES = (
+    'joint_states',
+    'gripper_state_broadcaster/state',
+    'diameter_controller/state',
+    'three_finger_limit_broadcaster/values',
     'diagnostics',
 )
 
@@ -36,6 +51,14 @@ def _namespace(value: str) -> str:
 
 def _topic(namespace: str, suffix: str) -> str:
     return f'{namespace}/{suffix}' if namespace else f'/{suffix}'
+
+
+def _topic_suffixes(model: str) -> tuple[str, ...]:
+    """Keep replay limited to the selected model's recorded state topics."""
+    if model == 'rg2ft':
+        return RG2FT_TOPIC_SUFFIXES
+    return (THREE_FINGER_TOPIC_SUFFIXES if model in ('3fg15', '3fg25')
+            else TOPIC_SUFFIXES)
 
 
 def _validate_namespace(value: object) -> str:
@@ -60,7 +83,8 @@ def _validate_session_paths(metadata: dict) -> None:
 def _validate_topics(metadata: dict) -> list[str]:
     """Allow only the state streams written by the recorder."""
     namespace = _validate_namespace(metadata['namespace'])
-    expected = {_topic(namespace, suffix) for suffix in TOPIC_SUFFIXES}
+    expected = {_topic(namespace, suffix)
+                for suffix in _topic_suffixes(metadata['model'])}
     topics = metadata['topics']
     if (not isinstance(topics, list) or not topics or
             not all(isinstance(topic, str) for topic in topics)):
@@ -71,6 +95,11 @@ def _validate_topics(metadata: dict) -> list[str]:
     state_topic = _topic(namespace, 'gripper_state_broadcaster/state')
     if state_topic not in topics:
         raise RuntimeError('session does not contain typed gripper state')
+    if metadata['model'] in ('3fg15', '3fg25'):
+        required = {_topic(namespace, suffix) for suffix in
+                    ('joint_states', 'diameter_controller/state')}
+        if not required <= set(topics):
+            raise RuntimeError('3FG session requires joint and diameter state')
     return topics
 
 
@@ -249,11 +278,47 @@ def _signal_child(child: _ReplayChild, signum: int) -> None:
 
 def _write_rviz_config(path: Path, metadata: dict, state_topic: str) -> Path:
     frame = metadata['base_frame']
+    three_finger = metadata['model'] in ('3fg15', '3fg25')
+    rg2ft = metadata['model'] == 'rg2ft'
+    if rg2ft:
+        view_yaw, view_distance, view_height = 4.341592653589793, 0.52, 0.12
+    elif three_finger:
+        view_yaw, view_distance, view_height = 4.71238898038469, 0.5, 0.07
+    elif metadata['model'] == 'rg2':
+        view_yaw, view_distance, view_height = 3.891592653589793, 0.45, 0.07
+    elif metadata['model'] == 'rg6':
+        view_yaw, view_distance, view_height = 3.891592653589793, 0.52, 0.08
+    else:
+        view_yaw, view_distance, view_height = 0.75, 0.45, 0.05
+    ft_settings = ('      rg2ft_state_topic: ' + json.dumps(_topic(metadata['namespace'], 'rg2ft/state')) + '\n') if rg2ft else ''
+    ft_panel = f'''  - Class: onrobot_gripper_rviz_plugins/Rg2FtSensorPanel
+    Name: Fingertip Sensors
+    OnRobot panel settings:
+      rg2ft_state_topic: {json.dumps(_topic(metadata['namespace'], 'rg2ft/state'))}
+      rg2ft_settings_topic: {json.dumps(_topic(metadata['namespace'], 'rg2ft/sensor_settings'))}
+      rg2ft_offsets_service: ""
+      rg2ft_zero_service: ""
+      rg2ft_tilt_service: ""
+''' if rg2ft else ''
+    ft_markers = f'''    - Class: rviz_default_plugins/MarkerArray
+      Name: Fingertip forces
+      Enabled: true
+      Topic:
+        Value: {json.dumps(_topic(metadata['namespace'], 'rg2ft/force_markers'))}
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        Depth: 5
+''' if rg2ft else ''
     # JSON string syntax is also valid YAML.  Quote all session-derived
     # values before writing a temporary RViz configuration.
     state_topic_yaml = json.dumps(state_topic)
     model_yaml = json.dumps(f"{metadata['model']} replay")
     frame_yaml = json.dumps(frame)
+    display = {'Class': SYNCHRONIZED_ROBOT_MODEL if rg2ft else ROBOT_MODEL}
+    prefix_robot_model(display, (metadata.get('frame_mapping') or {}).get('frame_prefix', ''))
+    prefix_yaml = ''.join(f'      {key}: {json.dumps(value)}\n'
+                          for key, value in display.items() if key != 'Class')
+    description_topic = 'robot_description' if metadata.get('namespace') else '/robot_description'
     config = f"""Panels:
   - Class: rviz_common/Displays
     Name: Displays
@@ -262,19 +327,19 @@ def _write_rviz_config(path: Path, metadata: dict, state_topic: str) -> Path:
     OnRobot panel settings:
       gripper_state_topic: {state_topic_yaml}
       max_sample_age_s: 0.75
-Visualization Manager:
+{ft_settings}{ft_panel}Visualization Manager:
   Class: ""
   Displays:
     - Alpha: 1
-      Class: rviz_default_plugins/RobotModel
+      Class: {display['Class']}
       Collision Enabled: false
       Description Source: Topic
-      Description Topic: /robot_description
+      Description Topic: {description_topic}
       Enabled: true
       Name: {model_yaml}
-      Update Interval: 0.1
+{prefix_yaml}      Update Interval: {0 if rg2ft else 0.1}
       Visual Enabled: true
-  Enabled: true
+{ft_markers}  Enabled: true
   Global Options:
     Background Color: 48; 48; 48
     Fixed Frame: {frame_yaml}
@@ -287,13 +352,13 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 0.45
-      Focal Point: {{X: 0, Y: 0, Z: 0.05}}
+      Distance: {view_distance}
+      Focal Point: {{X: 0, Y: 0, Z: {view_height}}}
       Name: Replay View
       Near Clip Distance: 0.01
-      Pitch: 0.55
+      Pitch: {0.6 if three_finger else 0.55}
       Target Frame: {frame_yaml}
-      Yaw: 0.75
+      Yaw: {view_yaw}
 Window Geometry:
   Height: 900
   Width: 1400
@@ -304,18 +369,18 @@ Window Geometry:
     return path
 
 
-def _robot_state_publisher_command(description: Path, joint_topic: str,
-                                   frame_prefix: str) -> list[str]:
-    """Build the read-only robot-state publisher command for one replay."""
-    command = [
+def _robot_state_publisher_command(description: Path, namespace: str,
+                                   frame_prefix: str, params_file: Path) -> list[str]:
+    """Keep the saved XML a string, including comments that look like YAML."""
+    params = {'robot_description': description.read_text(encoding='utf-8'),
+              'frame_prefix': frame_prefix, 'use_sim_time': True}
+    params_file.write_text(yaml.safe_dump({'/**': {'ros__parameters': params}}),
+                           encoding='utf-8')
+    return [
         'ros2', 'run', 'robot_state_publisher', 'robot_state_publisher',
-        '--ros-args', '-p',
-        f'robot_description:={description.read_text(encoding="utf-8")}',
-        '-r', f'joint_states:={joint_topic}',
+        '--ros-args', '--params-file', str(params_file),
+        '-r', f'__ns:={namespace or "/"}',
     ]
-    if frame_prefix:
-        command.extend(['-p', f'frame_prefix:={frame_prefix}'])
-    return command
 
 
 def _bag_play_command(bag: Path, rate: float, topics: list[str], loop: bool,
@@ -346,7 +411,6 @@ def main() -> int:
     root, metadata = _load_session(args.session)
     namespace = metadata['namespace']
     state_topic = _topic(namespace, 'gripper_state_broadcaster/state')
-    joint_topic = _topic(namespace, 'joint_states')
     description = root / metadata['description_file']
     bag = root / metadata['bag_directory']
     topics = _validate_topics(metadata)
@@ -354,12 +418,10 @@ def main() -> int:
     children: list[subprocess.Popen] = []
     temporary = tempfile.TemporaryDirectory(prefix='onrobot-replay-')
     try:
-        rviz_config = _write_rviz_config(
-            Path(temporary.name) / 'replay.rviz', metadata, state_topic)
-        mapping = metadata.get('frame_mapping', {})
+        mapping = metadata.get('frame_mapping') or {}
         frame_prefix = mapping.get('frame_prefix', '')
         robot_command = _robot_state_publisher_command(
-            description, joint_topic, frame_prefix)
+            description, namespace, frame_prefix, Path(temporary.name) / 'robot-state.yaml')
         children.append(_start_child(robot_command))
 
         base_parent = metadata.get('base_parent_frame', 'world')
@@ -375,13 +437,21 @@ def main() -> int:
                 '--child-frame-id', base_frame,
             ]))
 
+        if metadata['model'] == 'rg2ft':
+            children.append(_start_child([
+                'ros2', 'run', 'onrobot_gripper_demos', 'rg2ft_wrench_markers',
+                '--ros-args', '-r', f'__ns:={namespace or "/"}']))
         bag_command = _bag_play_command(
             bag, args.rate, topics, args.loop, args.start_paused)
         children.append(_start_child(bag_command))
         if not args.no_rviz:
+            rviz_config = _write_rviz_config(
+                Path(temporary.name) / 'replay.rviz', metadata, state_topic)
             if args.rviz_delay_s:
                 time.sleep(args.rviz_delay_s)
-            children.append(_start_child(['rviz2', '-d', str(rviz_config)]))
+            children.append(_start_child([
+                'rviz2', '-d', str(rviz_config),
+                '--ros-args', '-r', f'__ns:={namespace or "/"}', '-p', 'use_sim_time:=true']))
 
         while children and all(child.process.poll() is None for child in children):
             time.sleep(0.25)

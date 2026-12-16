@@ -29,9 +29,14 @@ ros2 run onrobot_gripper_demos replay_gripper_session \
   recordings/2fg7-session
 ```
 
-Replay uses the recorded ROS clock and opens a read-only RViz layout. It does
-not start `ros2_control` or a panel that can send commands. Useful options include
-`--rate 0.5`, `--loop`, and `--no-rviz`.
+Replay uses the recorded ROS clock and opens a read-only RViz layout in the
+recorded namespace. It does not start `ros2_control`. In an RG2-FT replay,
+you can see the recorded fingertip values, but you cannot change the force
+zero, proximity offsets or tilt reference. Useful options include `--rate 0.5`,
+`--loop`, and `--no-rviz`.
+
+If a live system is still running, use a different `ROS_DOMAIN_ID` for replay.
+A namespace does not isolate the replay clock (`/clock`) or the TF topics.
 
 The Force & State History panel plots valid, fresh signed force for 2FG7 and
 2FG14, shades grip-detected periods, and marks connection, mode, and fault

@@ -43,11 +43,11 @@ MIMICS = {
 PHYSX_MIMICS = {name: -multiplier for name, multiplier in MIMICS.items()}
 LOWER_RAD = 0.0
 UPPER_RAD = 1.1928
-MAX_VELOCITY_RAD_S = 0.8492845886  # RG6 firmware: 48.66 deg/s.
+MAX_VELOCITY_RAD_S = 0.8492845886
 PROVISIONAL_MAX_TORQUE_NM = 16.17
 # USD angular gains are per degree; preserve the declared SI control gains.
 PROVISIONAL_STIFFNESS = 100.0 * math.pi / 180.0
-PRIMARY_ARMATURE_KG_M2 = 3.5e-6 * (50.0 * 14.0) ** 2  # Firmware motor/gear model, not unit identification.
+PRIMARY_ARMATURE_KG_M2 = 1.715
 PROVISIONAL_DAMPING = 2.0 * math.sqrt(PRIMARY_ARMATURE_KG_M2 * 100.0) * math.pi / 180.0
 MIMIC_DAMPING_RATIO = 1.0
 FINGERTIP_FRICTION = 0.6
@@ -78,8 +78,8 @@ def _expand_xacro(xacro: Path, output: Path) -> None:
     ], check=True, stdout=output.open('wb'))
 
 
-def _make_physical_only_urdf(path: Path) -> None:
-    """Remove ROS task coordinates and massless custom-finger frame links."""
+def _make_physical_only_urdf(path: Path):
+    """Make the rigid-link import input and keep the detachable QC frame pose."""
     tree = ET.parse(path)
     robot = tree.getroot()
     # Keep the imported RG6 input aligned with the already released RG-family
@@ -96,6 +96,24 @@ def _make_physical_only_urdf(path: Path) -> None:
             element.set(attribute, renames.get(value, value))
     links = {link.attrib['name']: link for link in robot.findall('link')}
     joints = {joint.attrib['name']: joint for joint in robot.findall('joint')}
+
+    frame = 'tool_side_qc_mount'
+    qc_pose = None
+    if frame in links or frame + '_joint' in joints:
+        joint = joints.get(frame + '_joint')
+        if (frame not in links or len(links[frame]) or joint is None or
+                joint.get('type') != 'fixed' or
+                joint.find("parent[@link='base_link']") is None or
+                joint.find(f"child[@link='{frame}']") is None or
+                robot.find(f"joint/parent[@link='{frame}']") is not None):
+            raise ValueError(f'{frame} must be an empty fixed leaf of base_link')
+        origin = joint.find('origin')
+        attrs = origin.attrib if origin is not None else {}
+        qc_pose = tuple(tuple(map(float, attrs.get(k, '0 0 0').split())) for k in ('xyz', 'rpy'))
+        if any(len(v) != 3 or not all(map(math.isfinite, v)) for v in qc_pose):
+            raise ValueError(f'Invalid {frame} pose')
+        robot.remove(joint)
+        robot.remove(links[frame])
 
     for name in ('grip_stroke',):
         joint = joints.get(name)
@@ -121,6 +139,20 @@ def _make_physical_only_urdf(path: Path) -> None:
     for control in robot.findall('ros2_control'):
         robot.remove(control)
     tree.write(path, encoding='utf-8', xml_declaration=True)
+    return qc_pose
+
+
+def _restore_qc_frame(stage, pose):
+    """An attachment frame is a child Xform, not another rigid body or joint."""
+    from pxr import UsdGeom
+    parent = stage.GetPrimAtPath(f'{ROOT}/Geometry/base_link')
+    if not parent or UsdGeom.GetStageMetersPerUnit(stage) != 1.:
+        raise ValueError('Expected an RG6 base_link in a metre-scale USD layer')
+    frame = UsdGeom.Xform.Define(stage, parent.GetPath().AppendChild('tool_side_qc_mount'))
+    xyz, rpy = pose
+    frame.AddTranslateOp().Set(xyz)
+    if any(rpy):
+        frame.AddRotateXYZOp().Set(tuple(map(math.degrees, rpy)))
 
 
 def _validate_physical_urdf(path: Path) -> dict:
@@ -953,7 +985,7 @@ def main() -> int:
             imported = temporary / 'imported'
             transformed = temporary / 'transformed' / 'onrobot_rg6'
             _expand_xacro(args.xacro.resolve(), urdf)
-            _make_physical_only_urdf(urdf)
+            qc_pose = _make_physical_only_urdf(urdf)
             report['import_urdf_contract'] = _validate_physical_urdf(urdf)
 
             from isaacsim import SimulationApp
@@ -995,6 +1027,10 @@ def main() -> int:
                 output_package_root=str(transformed),
                 profile_json_path=DEFAULT_PROFILE_PATH)
             entrypoint = transformed / 'onrobot_rg6.usda'
+            if qc_pose is not None:
+                base = Usd.Stage.Open(str(transformed / 'payloads/base.usda'))
+                _restore_qc_frame(base, qc_pose)
+                base.GetRootLayer().Save()
             physics_dir = transformed / 'payloads/Physics'
             report['articulation_layer_routing'] = (
                 _clear_imported_articulation_roots(transformed))

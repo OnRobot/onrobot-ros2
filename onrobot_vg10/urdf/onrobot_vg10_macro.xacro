@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Link-relative poses and inertias are owned by the resolved snapshot. -->
+  <xacro:macro name="vg10_components" params="parts prefix link_name">
+    <xacro:if value="${len(parts) > 0}">
+      <xacro:property name="part" value="${parts[0]}"/>
+      <visual name="${prefix}${link_name}_${part['name']}_visual">
+        <origin xyz="${' '.join(str(v) for v in part['xyz_m'])}" rpy="${' '.join(str(v) for v in part['rpy_rad'])}"/>
+        <geometry><mesh filename="${part['visual']}"/></geometry>
+        <xacro:if value="${part['component'].startswith('cup_')}">
+          <material name="${prefix}vg10_cup"><color rgba="0.93 0.94 0.94 0.9"/></material>
+        </xacro:if>
+      </visual>
+      <collision name="${prefix}${link_name}_${part['name']}_collision">
+        <origin xyz="${' '.join(str(v) for v in part['xyz_m'])}" rpy="${' '.join(str(v) for v in part['rpy_rad'])}"/>
+        <geometry><mesh filename="${part['collision']}"/></geometry>
+      </collision>
+      <xacro:vg10_components parts="${parts[1:]}" prefix="${prefix}" link_name="${link_name}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="vg10_links" params="links prefix">
+    <xacro:if value="${len(links) > 0}">
+      <xacro:property name="rigid" value="${links[0]}"/>
+      <xacro:property name="mass" value="${rigid['inertial']}"/>
+      <xacro:property name="tensor" value="${mass['inertia_kg_m2']}"/>
+      <link name="${prefix}${rigid['name']}">
+        <inertial>
+          <origin xyz="${' '.join(str(v) for v in mass['center_m'])}" rpy="0 0 0"/>
+          <mass value="${mass['mass_kg']}"/>
+          <inertia ixx="${tensor[0][0]}" ixy="${tensor[0][1]}" ixz="${tensor[0][2]}"
+                   iyy="${tensor[1][1]}" iyz="${tensor[1][2]}" izz="${tensor[2][2]}"/>
+        </inertial>
+        <xacro:vg10_components parts="${rigid['parts']}" prefix="${prefix}" link_name="${rigid['name']}"/>
+      </link>
+      <xacro:vg10_links links="${links[1:]}" prefix="${prefix}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="vg10_joints" params="joints prefix">
+    <xacro:if value="${len(joints) > 0}">
+      <xacro:property name="j" value="${joints[0]}"/>
+      <joint name="${prefix}${j['name']}" type="revolute">
+        <parent link="${prefix}${j['parent']}"/><child link="${prefix}${j['child']}"/>
+        <origin xyz="${' '.join(str(v) for v in j['xyz_m'])}" rpy="${' '.join(str(v) for v in j['rpy_rad'])}"/>
+        <axis xyz="${' '.join(str(v) for v in j['axis'])}"/>
+        <limit lower="${j['lower_rad']}" upper="${j['upper_rad']}" effort="${j['effort_limit_Nm']}" velocity="${j['velocity_limit_rad_s']}"/>
+        <dynamics friction="${j['friction_Nm']}" damping="0"/>
+      </joint>
+      <xacro:vg10_joints joints="${joints[1:]}" prefix="${prefix}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="vg10_cup_frames" params="cups prefix">
+    <xacro:if value="${len(cups) > 0}">
+      <xacro:property name="cup" value="${cups[0]}"/>
+      <link name="${prefix}vg10_${cup['name']}_mount"/>
+      <joint name="${prefix}vg10_${cup['name']}_mount_joint" type="fixed">
+        <parent link="${prefix}${cup['link']}"/><child link="${prefix}vg10_${cup['name']}_mount"/>
+        <origin xyz="${' '.join(str(v) for v in cup['xyz_m'])}" rpy="${' '.join(str(v) for v in cup['rpy_rad'])}"/>
+      </joint>
+      <link name="${prefix}vg10_${cup['name']}_contact"/>
+      <joint name="${prefix}vg10_${cup['name']}_contact_joint" type="fixed">
+        <parent link="${prefix}${cup['link']}"/><child link="${prefix}vg10_${cup['name']}_contact"/>
+        <origin xyz="${' '.join(str(v) for v in cup['contact_xyz_m'])}" rpy="${' '.join(str(v) for v in cup['rpy_rad'])}"/>
+      </joint>
+      <xacro:vg10_cup_frames cups="${cups[1:]}" prefix="${prefix}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="onrobot_vg10" params="configuration prefix:='' parent:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0'">
+    <xacro:property name="config" value="${xacro.load_yaml(configuration)}"/>
+    <link name="${prefix}vg10_mount"/>
+    <xacro:if value="${parent != ''}">
+      <joint name="${prefix}vg10_mount_joint" type="fixed">
+        <parent link="${parent}"/><child link="${prefix}vg10_mount"/>
+        <origin xyz="${origin_xyz}" rpy="${origin_rpy}"/>
+      </joint>
+    </xacro:if>
+    <xacro:vg10_links links="${config['links']}" prefix="${prefix}"/>
+    <joint name="${prefix}vg10_body_joint" type="fixed">
+      <parent link="${prefix}vg10_mount"/><child link="${prefix}vg10_body"/>
+    </joint>
+    <xacro:vg10_joints joints="${config['joints']}" prefix="${prefix}"/>
+    <xacro:vg10_cup_frames cups="${config['cups']}" prefix="${prefix}"/>
+  </xacro:macro>
+</robot>

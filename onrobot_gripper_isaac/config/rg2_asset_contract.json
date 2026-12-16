@@ -583,10 +583,8 @@
     "damping_si": 8,
     "angular_gain_units": "USD per degree; SI per radian",
     "armature_kg_m2": 0.29435,
-    "armature_status": "firmware motor-model inertia reflected through gearing; not unit-identified",
-    "motor_inertia_reference_kg_m2": 3.5e-06,
-    "gear_ratio_reference": 290,
-    "velocity_basis": "67.35 deg/s firmware-guide velocity-mode limit; conventional peaks may differ"
+    "armature_status": "Estimated joint inertia, not measured on an individual gripper.",
+    "velocity_basis": "Velocity-mode limit; peak speeds in conventional mode may differ."
   },
   "mimic_constraint_tuning": {
     "natural_frequency_hz": 5000,

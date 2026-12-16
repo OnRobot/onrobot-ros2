@@ -1,0 +1,42 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/RobotModel
+      Name: Mounted grippers
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+      Visual Enabled: true
+      Collision Enabled: false
+    - Class: rviz_default_plugins/Axes
+      Name: HEX sensing axes (HEX mount only)
+      Enabled: false
+      Reference Frame: qc_hex_sensing
+      Length: 0.075
+      Radius: 0.0015
+  Global Options:
+    Background Color: 45; 48; 52
+    Fixed Frame: world
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 0.55
+      Focal Point: {X: 0, Y: 0, Z: 0.22}
+      Near Clip Distance: 0.005
+      Pitch: -0.87
+      Yaw: -1.2
+Window Geometry:
+  Height: 710
+  Width: 1040
+  X: 10
+  Y: 10

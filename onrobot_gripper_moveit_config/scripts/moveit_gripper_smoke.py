@@ -2,6 +2,7 @@
 """Send one planned gripper move through MoveIt's standard MoveGroup action."""
 
 import sys
+import math
 
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import Constraints, JointConstraint, MoveItErrorCodes
@@ -12,7 +13,7 @@ from rclpy.node import Node
 
 
 class MoveItGripperSmoke(Node):
-    """Request and observe one planned parallel-gripper movement."""
+    """Request and observe one planned physical-joint gripper movement."""
 
     def __init__(self):
         """Create the MoveGroup action client and user parameters."""
@@ -30,6 +31,9 @@ class MoveItGripperSmoke(Node):
             return False
 
         target = self.get_parameter('target').value
+        if not math.isfinite(target):
+            self.get_logger().error('The physical-joint target must be finite')
+            return False
         goal = MoveGroup.Goal()
         goal.request.group_name = self.get_parameter('group').value
         goal.request.num_planning_attempts = 3

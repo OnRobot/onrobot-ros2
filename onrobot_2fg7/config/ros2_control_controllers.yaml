@@ -4,11 +4,15 @@
     # copies only the latest command/state images, so this rate is independent
     # of normal transport latency.
     update_rate: 100
+    # Keep the manager available for diagnostics if hardware activation fails.
+    hardware_components_initial_state.shutdown_on_initial_state_failure: false
 
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
 
     gripper_controller:
+      type: onrobot_gripper_controllers/ParallelGripperActionController
+    internal_gripper_controller:
       type: onrobot_gripper_controllers/ParallelGripperActionController
 
     realtime_controller:
@@ -40,10 +44,27 @@
     conventional_speed_percent: 50
     model: 2fg7
 
+/**/internal_gripper_controller:
+  ros__parameters:
+    joint: grip_stroke
+    state_interfaces: [position, velocity]
+    action_monitor_rate: 20.0
+    goal_tolerance: 0.001
+    allow_stalling: true
+    stall_velocity_threshold: 0.0001
+    stall_timeout: 2.0
+    max_effort_interface: grip_stroke/effort
+    max_effort: 20.0
+    conventional_speed_control: true
+    conventional_speed_percent: 50
+    model: 2fg7
+    directional_control: true
+    grip_direction: internal
+
 /**/joint_state_broadcaster:
   ros__parameters:
     use_local_topics: true
-    joints: [grip_stroke, finger_stroke]
+    joints: [finger_stroke]
     interfaces: [position, velocity]
 
 /**/realtime_controller:

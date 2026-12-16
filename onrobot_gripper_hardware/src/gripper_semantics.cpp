@@ -76,9 +76,13 @@ double RgVisualKinematics::fingerAngleToWidth(double i_angleRad) const {
 }
 
 RgCadKinematics::RgCadKinematics(bool i_rg6)
+    : RgCadKinematics(i_rg6, Fingertip::Standard) {}
+
+RgCadKinematics::RgCadKinematics(bool i_rg6, Fingertip i_fingertip)
     : m_linkLengthM(i_rg6 ? 0.080 : 0.055),
       m_lateralOffsetM(i_rg6 ? 0.0042 : 0.0025),
-      m_gapOffsetM(i_rg6 ? -0.0016 : -0.0039) {}
+      m_gapOffsetM(i_fingertip == Fingertip::X ? (i_rg6 ? -0.0008 : -0.0042)
+                                               : (i_rg6 ? -0.0016 : -0.0039)) {}
 
 double RgCadKinematics::cadZeroPhase() const {
   return std::asin(m_lateralOffsetM / m_linkLengthM);
@@ -101,6 +105,13 @@ double RgCadKinematics::fingerAngleToWidth(double i_angleRad) const {
   }
   return 2.0 * m_linkLengthM * std::sin(i_angleRad - cadZeroPhase()) +
          m_gapOffsetM;
+}
+
+double RgCadKinematics::apertureJacobian(double i_angleRad) const {
+  if (!std::isfinite(i_angleRad)) {
+    throw std::invalid_argument("RG CAD angle must be finite");
+  }
+  return 2.0 * m_linkLengthM * std::cos(i_angleRad - cadZeroPhase());
 }
 
 bool clearUnavailableJointStateField(std::vector<double> &io_values) {

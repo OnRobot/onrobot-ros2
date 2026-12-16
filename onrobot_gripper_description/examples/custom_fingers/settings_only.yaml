@@ -1,0 +1,11 @@
+# Synthetic numerical example. No geometry, motion, or physical rating implied.
+schema_version: 1
+kind: custom
+name: example_settings_only
+revision: 1
+model: 2fg7
+mounting: outward
+device_settings:
+  finger_length_m: 0.0091
+  finger_height_m: 0.046
+  fingertip_offset_m: 0.0031

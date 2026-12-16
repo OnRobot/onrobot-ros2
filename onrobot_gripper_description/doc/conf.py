@@ -14,3 +14,17 @@ exclude_patterns = [
     'user_docs/**',
     'user_docs.rst',
 ]
+
+
+def _resolve_readme_guides(app, doctree):
+    """Keep README links local when rosdoc2 places doc/ pages beside index."""
+    from sphinx import addnodes
+
+    for ref in doctree.findall(addnodes.pending_xref):
+        target = ref.get('reftarget')
+        if target in ('doc/tool_configuration.md', 'doc/quick_changer.md'):
+            ref['refdomain'], ref['reftype'], ref['reftarget'] = 'std', 'doc', target[4:-3]
+
+
+def setup(app):
+    app.connect('doctree-read', _resolve_readme_guides)

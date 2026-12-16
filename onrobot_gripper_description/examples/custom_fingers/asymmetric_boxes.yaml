@@ -1,0 +1,33 @@
+# Synthetic fixture, not recommended physical fingers or a payload rating.
+schema_version: 1
+kind: custom
+name: example_asymmetric_boxes
+revision: 1
+model: 2fg7
+mounting: inward
+device_settings: {finger_length_m: 0.008, finger_height_m: 0.036, fingertip_offset_m: 0.002}
+planning_profile:
+  schema_version: 2
+  name: asymmetric_box_geometry
+  revision: 1
+  model: 2fg7
+  geometry_identity: example-asymmetric-boxes-v1
+  mechanism_coordinate: {dimension: linear, unit: m, minimum: 0.001, maximum: 0.039}
+  joint_coordinate: {dimension: linear, unit: m, minimum: 0, maximum: 0.019}
+  task_coordinate: {dimension: linear, unit: m, minimum: 0.003, maximum: 0.041}
+  law: {type: two_fg_linear, m0: 0.001}
+  contact_offsets: {left: 0.000, right: 0.002}
+attachments:
+  left:
+    shape: box
+    size_m: [0.032, 0.026, 0.006]
+    xyz_m: [0.024, 0.0, -0.008]
+    rpy_rad: [0, 0, 0]
+    mass_kg: 0.03
+  right:
+    shape: box
+    size_m: [0.028, 0.024, 0.008]
+    xyz_m: [0.024, 0.0, -0.005]
+    rpy_rad: [0, 0, 0]
+    mass_kg: 0.035
+contact_material: {static_friction: 0.6, dynamic_friction: 0.5, restitution: 0.0}

@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="onrobot_vgp20">
+  <xacro:arg name="prefix" default=""/>
+  <xacro:arg name="include_robot_qc" default="true"/>
+  <xacro:arg name="mass_kg" default="2.55"/>
+  <xacro:include filename="$(find onrobot_vgp20)/urdf/onrobot_vgp20_macro.xacro"/>
+  <xacro:onrobot_vgp20 prefix="'$(arg prefix)'" include_robot_qc="$(arg include_robot_qc)" mass_kg="$(arg mass_kg)"/>
+</robot>

@@ -5,14 +5,21 @@
   <xacro:arg name="closed_position" default="0.0"/>
   <xacro:arg name="model" default="2fg7"/>
   <xacro:arg name="prefix" default=""/>
+  <xacro:arg name="custom_fingers" default="false"/>
   <xacro:property name="model" value="$(arg model)"/>
   <xacro:property name="prefix" value="$(arg prefix)"/>
+  <xacro:property name="custom_fingers" value="$(arg custom_fingers)"/>
+  <xacro:property name="tip_suffix" value="${'custom_finger' if custom_fingers else ('fingertip_link' if model in ['2fg7','2fg14'] else 'finger_tip_link')}"/>
   <group name="gripper">
     <joint name="$(arg physical_joint)"/>
     <!-- Include dependent variables in group-state copies. These remain URDF
          mimic joints: the group still has exactly one active variable. -->
     <xacro:if value="${model in ['2fg7', '2fg14']}">
       <joint name="${prefix}left_finger_base_joint"/>
+    </xacro:if>
+    <xacro:if value="${model in ['3fg15', '3fg25']}">
+      <joint name="${prefix}right_finger_base_joint"/>
+      <joint name="${prefix}middle_finger_base_joint"/>
     </xacro:if>
     <xacro:if value="${model in ['rg2', 'rg6']}">
       <joint name="${prefix}left_outer_proximal_finger_joint"/>
@@ -41,17 +48,19 @@
   </xacro:macro>
   <xacro:macro name="linear_side" params="side">
     <xacro:mechanical_pair first="base_link" second="${side}_finger_base_link" reason="Adjacent"/>
-    <xacro:mechanical_pair first="${side}_finger_base_link" second="${side}_fingertip_link" reason="Adjacent"/>
-    <xacro:if value="${model == '2fg7'}">
+    <xacro:mechanical_pair first="${side}_finger_base_link" second="${side}_${tip_suffix}" reason="Adjacent"/>
+    <!-- The stock tip mounts run beside the housing. Its conservative collision
+         mesh overlaps the mounts, not the gripping faces. Keep custom tips checked. -->
+    <xacro:unless value="${custom_fingers}">
       <xacro:mechanical_pair first="base_link" second="${side}_fingertip_link" reason="Always"/>
-    </xacro:if>
+    </xacro:unless>
   </xacro:macro>
   <xacro:macro name="angular_side" params="side">
     <xacro:mechanical_pair first="body_link" second="${side}_outer_proximal_finger_link" reason="Adjacent"/>
     <xacro:mechanical_pair first="${side}_finger_base_link" second="${side}_finger_cover_link" reason="Adjacent"/>
-    <xacro:if value="${model == 'rg6'}">
-      <xacro:mechanical_pair first="${side}_finger_base_link" second="${side}_finger_tip_link" reason="Adjacent"/>
-    </xacro:if>
+    <!-- The stable empty mount frame lies between these fixed mating links.
+         Keep attachment/world and opposite-side collisions enabled. -->
+    <xacro:mechanical_pair first="${side}_finger_base_link" second="${side}_${tip_suffix}" reason="Adjacent"/>
     <xacro:if value="${model == 'rg2'}">
       <xacro:mechanical_pair first="body_link" second="${side}_finger_cover_link" reason="Default"/>
       <xacro:mechanical_pair first="${side}_finger_base_link" second="${side}_inner_proximal_finger_link" reason="Adjacent"/>
@@ -60,6 +69,19 @@
       <xacro:mechanical_pair first="${side}_finger_cover_link" second="${side}_inner_proximal_finger_link" reason="Always"/>
     </xacro:if>
   </xacro:macro>
+  <xacro:macro name="three_side" params="side">
+    <!-- Tip and carrier are one rigid assembly. The stock tip CAD includes
+         the mounting shank beside the base. Exclude this adjacent assembly
+         pair, retaining every opposite-finger and world-object check. -->
+    <xacro:mechanical_pair first="base_link" second="${side}_fingertip_link" reason="Adjacent"/>
+    <xacro:mechanical_pair first="base_link" second="${side}_finger_base_link" reason="Adjacent"/>
+    <xacro:mechanical_pair first="${side}_finger_base_link" second="${side}_fingertip_link" reason="Adjacent"/>
+  </xacro:macro>
+  <xacro:if value="${model in ['3fg15', '3fg25']}">
+    <xacro:three_side side="left"/>
+    <xacro:three_side side="right"/>
+    <xacro:three_side side="middle"/>
+  </xacro:if>
   <xacro:if value="${model in ['2fg7', '2fg14']}">
     <xacro:linear_side side="left"/>
     <xacro:linear_side side="right"/>
@@ -71,6 +93,6 @@
     <!-- Mating pads may touch at the profile's closed endpoint. The strict
          planning minimum excludes the overlapping CAD-zero range. This does
          not disable pad collision in the physics asset or against workpieces. -->
-    <xacro:mechanical_pair first="left_finger_tip_link" second="right_finger_tip_link" reason="Default"/>
+    <xacro:mechanical_pair first="left_${tip_suffix}" second="right_${tip_suffix}" reason="Default"/>
   </xacro:if>
 </robot>

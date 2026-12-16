@@ -2,9 +2,9 @@
 
 This procedure verifies the supplied 2FG7, 2FG14, RG2, or RG6 asset on one
 Ubuntu machine. It checks the USD articulation first, then connects the normal
-OnRobot ROS 2 controllers and RViz panels to the simulation. The simulation-only
-steps do not require a physical gripper; the later hardware-in-the-loop section
-is explicitly opt-in.
+OnRobot ROS 2 controllers and RViz panels to the simulation. You do not need a
+physical gripper for these checks. To follow measured motion instead, see the
+[hardware-in-the-loop guides](../README.md#start-here).
 
 The articulation and kinematic tests check whether the selected asset loads
 and follows the ROS bridge. The payload and motion tests check whether it can
@@ -147,7 +147,7 @@ RViz, wait until the conventional gripper panel reports live state, then:
 3. Send one intermediate target.
 
 The fingers must move in the same direction in Isaac Sim and RViz. At the open
-endpoint, `grip_stroke` should be close to `0.073 m` and the physical
+endpoint, `GripperState.task_aperture` should be close to `0.073 m` and the physical
 `finger_stroke` should be close to `0.019 m`. At the closed endpoint, both
 should be close to zero. Check the published values from another sourced ROS
 terminal with:
@@ -446,7 +446,7 @@ ros2 run onrobot_gripper_isaac run_payload_retention_matrix.py \
   --output-dir "$ISAAC_RESULTS/payload-retention-6.1.0"
 ```
 
-It runs only the four supported models and the two documented scenarios,
+It runs the 2FG7, 2FG14, RG2 and RG6 checks in the two documented scenarios,
 captures one log and JSON report per case, performs checks that every report used the expected files and settings, and writes `matrix_run.json`. That manifest is updated atomically
 before and after every case, so a synchronized copy shows current progress and
 the final result. It stops at the first failed case by default; add

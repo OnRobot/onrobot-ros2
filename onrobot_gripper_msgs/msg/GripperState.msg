@@ -39,13 +39,26 @@ string finger_profile_revision
 uint64 sample_sequence
 # Host receive time expressed in the node's ROS clock. sample_age is measured
 # monotonically at publication; header.stamp is the publication time.
+# An unknown age is -1 second and received_time is zero. Measurements then
+# have false validity flags.
 builtin_interfaces/Time received_time
 builtin_interfaces/Duration sample_age
 
+# Name of the task GPIO, including any configured prefix.
+string task_resource
 bool task_aperture_valid
 float64 task_aperture
 bool task_velocity_valid
 float64 task_velocity
+
+# Primary physical joint from the same hardware read as task_aperture.
+# Position and velocity use metres or radians, as declared in the URDF.
+# This joint also appears on joint_states; the task opening does not.
+string physical_joint_name
+bool physical_position_valid
+float64 physical_position
+bool physical_velocity_valid
+float64 physical_velocity
 
 # Linear values are SI metres and m/s; angular values are radians and rad/s.
 uint8 mechanism_dimension

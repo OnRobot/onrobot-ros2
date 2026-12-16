@@ -1,0 +1,379 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "model": {
+      "const": "vg10"
+    },
+    "evaluation_only": {
+      "const": true
+    },
+    "units": {
+      "const": {
+        "length": "m",
+        "angle": "rad",
+        "mass": "kg"
+      }
+    },
+    "layout": {
+      "type": "string"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "component": {
+                  "type": "string"
+                },
+                "visual": {
+                  "type": "string"
+                },
+                "collision": {
+                  "type": "string"
+                },
+                "xyz_m": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "rpy_rad": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "mass_kg": {
+                  "type": "number"
+                },
+                "center_m": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "unit_inertia_m2": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "bbox_m": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 6,
+                  "maxItems": 6
+                },
+                "volume_m3": {
+                  "type": "number"
+                },
+                "density_kg_m3": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "component",
+                "visual",
+                "collision",
+                "xyz_m",
+                "rpy_rad",
+                "mass_kg",
+                "center_m",
+                "unit_inertia_m2",
+                "bbox_m",
+                "volume_m3",
+                "density_kg_m3"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "inertial": {
+            "type": "object",
+            "properties": {
+              "mass_kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "center_m": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "inertia_kg_m2": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "mass_kg",
+              "center_m",
+              "inertia_kg_m2"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "parts",
+          "inertial"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 5,
+      "maxItems": 5
+    },
+    "joints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "const": "vg10_body"
+          },
+          "child": {
+            "type": "string"
+          },
+          "xyz_m": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rpy_rad": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "axis": {
+            "const": [
+              0,
+              0,
+              -1
+            ]
+          },
+          "lower_rad": {
+            "const": 0
+          },
+          "upper_rad": {
+            "const": 4.71238898038469
+          },
+          "initial_position_rad": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4.71238898038469
+          },
+          "friction_Nm": {
+            "const": 6.0
+          },
+          "effort_limit_Nm": {
+            "const": 0.0
+          },
+          "velocity_limit_rad_s": {
+            "const": 1.0
+          }
+        },
+        "required": [
+          "name",
+          "parent",
+          "child",
+          "xyz_m",
+          "rpy_rad",
+          "axis",
+          "lower_rad",
+          "upper_rad",
+          "initial_position_rad",
+          "friction_Nm",
+          "effort_limit_Nm",
+          "velocity_limit_rad_s"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "cups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "channel": {
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "size_mm": {
+            "enum": [
+              15,
+              30,
+              40
+            ]
+          },
+          "xyz_m": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "contact_xyz_m": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rpy_rad": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "axis": {
+            "const": [
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "link",
+          "channel",
+          "port",
+          "size_mm",
+          "xyz_m",
+          "contact_xyz_m",
+          "rpy_rad",
+          "axis"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 16
+    },
+    "inertial": {
+      "type": "object",
+      "properties": {
+        "mass_kg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "center_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "inertia_kg_m2": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "mass_kg",
+        "center_m",
+        "inertia_kg_m2"
+      ],
+      "additionalProperties": false
+    },
+    "mass_basis": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model",
+    "evaluation_only",
+    "units",
+    "layout",
+    "links",
+    "joints",
+    "cups",
+    "inertial",
+    "mass_basis"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Unprefixed VG10 rigid links. Parts/cups/inertials are relative to their owning link. Joint xyz/rpy is the zero-pose parent-to-child transform; apply rotation about axis by initial_position_rad afterward. Mount and body coincide. Assembled inertia uses the initial joint positions. No motor drive; zero effort and 1 rad/s are URDF preview limits."
+}

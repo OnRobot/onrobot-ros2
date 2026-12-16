@@ -4,11 +4,13 @@
 #include <chrono>
 #include <cmath>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 
 #include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QFontMetrics>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -21,7 +23,6 @@
 #include <pluginlib/class_list_macros.hpp>
 #include <rviz_common/display_context.hpp>
 #include <rviz_common/ros_integration/ros_node_abstraction_iface.hpp>
-#include <rclcpp/expand_topic_or_service_name.hpp>
 #include <rclcpp/qos.hpp>
 
 #include "onrobot_gripper_rviz_plugins/branded_panel.hpp"
@@ -47,29 +48,12 @@ constexpr int kActionAborted = 5;
 constexpr int kActionRejected = 6;
 constexpr std::int64_t kSpeedReadTimeoutNs = 3000000000LL;
 constexpr std::int64_t kSpeedPollIntervalNs = 2000000000LL;
+constexpr std::int64_t kStopReplyNoticeNs = 3000000000LL;
 
 std::int64_t steadyNowNs() {
   return std::chrono::duration_cast<std::chrono::nanoseconds>(
              std::chrono::steady_clock::now().time_since_epoch())
       .count();
-}
-
-std::string controllerNodeFromActionName(const rclcpp::Node::SharedPtr &node,
-                                         const std::string &action_name) {
-  const auto expanded = rclcpp::expand_topic_or_service_name(
-      action_name, node->get_name(), node->get_namespace(), false);
-  const auto separator = expanded.rfind('/');
-  if (separator == std::string::npos) {
-    return {};
-  }
-  const auto controller = expanded.substr(0, separator);
-  return controller.empty() ? "/" : controller;
-}
-
-std::string serviceForController(const std::string &controller_node,
-                                 const char *service) {
-  return (controller_node == "/" ? std::string{} : controller_node) + "/" +
-         service;
 }
 
 } // namespace
@@ -93,7 +77,7 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
   layout->setSpacing(3);
   layout->addWidget(createOnRobotPanelHeader(
       this, "Parallel gripper control",
-      "Open, close, or set the aperture", 95));
+      "Control the gripper with conventional commands", 95));
 
   auto *targetGroup = new QGroupBox("Command", this);
   targetGroup->setObjectName("gripperCommandGroup");
@@ -108,7 +92,8 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
   m_targetSpinBox->setValue(m_jointUpperM);
   m_targetSpinBox->setSuffix(" m");
   m_targetSpinBox->setToolTip("Target task aperture in metres");
-  targetLayout->addRow("Target aperture:", m_targetSpinBox);
+  m_targetCaption = new QLabel("Target aperture:", targetGroup);
+  targetLayout->addRow(m_targetCaption, m_targetSpinBox);
 
   m_effortSpinBox = new QDoubleSpinBox(targetGroup);
   m_effortSpinBox->setObjectName("conventionalEffort");
@@ -124,11 +109,20 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
   auto *buttonLayout = new QHBoxLayout();
   auto *openButton = new QPushButton("Open", this);
   auto *closeButton = new QPushButton("Close", this);
+  m_openButton = openButton;
+  m_closeButton = closeButton;
   auto *sendButton = new QPushButton("Send target", this);
   buttonLayout->addWidget(openButton);
   buttonLayout->addWidget(closeButton);
   buttonLayout->addWidget(sendButton);
   layout->addLayout(buttonLayout);
+  // A separate row keeps Stop reachable in narrow docks. It does not need
+  // fresh motion limits or feedback and is not one of the motion controls.
+  m_stopButton = new QPushButton("Stop", this);
+  m_stopButton->setObjectName("conventionalStop");
+  m_stopButton->setToolTip("Stop conventional motion without opening the gripper");
+  m_stopButton->setEnabled(false);
+  layout->addWidget(m_stopButton);
   m_commandWidgets = {targetGroup, openButton, closeButton, sendButton};
   for (auto *widget : m_commandWidgets) {
     widget->setEnabled(false);
@@ -152,7 +146,7 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
       "native speed using an estimated full-travel peak at the requested force.");
   speedInputLayout->addWidget(m_speedSpinBox, 1);
   speedLayout->addLayout(speedInputLayout);
-  m_speedStatusLabel = new QLabel("Used by the next Open, Close or Send target.", m_speedGroup);
+  m_speedStatusLabel = new QLabel("Used by the next command.", m_speedGroup);
   m_speedStatusLabel->setObjectName("conventionalSpeedStatus");
   m_speedStatusLabel->setWordWrap(true);
   speedLayout->addWidget(m_speedStatusLabel);
@@ -170,20 +164,30 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
   m_statusLabel->setObjectName("conventionalActionStatus");
   m_safetyLabel = new QLabel(stateGroup);
   m_measuredPositionValue = new QLabel(QString::fromUtf8("\u2014"), stateGroup);
+  m_gripDetectedValue = new QLabel("Unknown", stateGroup);
+  m_gripDetectedValue->setObjectName("conventionalGripDetected");
+  m_gripDetectedValue->setToolTip(
+      "Reported by the gripper. Unknown when state is unavailable or stale.");
   m_measuredEffortCaption = new QLabel("Force", stateGroup);
   m_measuredEffortValue = new QLabel(QString::fromUtf8("\u2014"), stateGroup);
   m_measuredEffortUnit = new QLabel("N", stateGroup);
-  for (auto *value : {m_measuredPositionValue, m_measuredEffortValue}) {
+  for (auto *value : {m_measuredPositionValue, m_measuredEffortValue, m_gripDetectedValue}) {
     value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     value->setMinimumWidth(74);
   }
-  measuredGrid->addWidget(new QLabel("Aperture", stateGroup), 0, 0);
+  m_gripDetectedValue->ensurePolished();
+  m_gripDetectedValue->setMinimumWidth(std::max(74,
+      m_gripDetectedValue->fontMetrics().horizontalAdvance("Unknown") + 8));
+  m_positionCaption = new QLabel("Aperture", stateGroup);
+  measuredGrid->addWidget(m_positionCaption, 0, 0);
   measuredGrid->addWidget(m_measuredPositionValue, 0, 1);
   measuredGrid->addWidget(new QLabel("m", stateGroup), 0, 2);
-  measuredGrid->addWidget(m_measuredEffortCaption, 1, 0);
-  measuredGrid->addWidget(m_measuredEffortValue, 1, 1);
-  measuredGrid->addWidget(m_measuredEffortUnit, 1, 2);
-  measuredGrid->addWidget(m_measuredLabel, 2, 0, 1, 3);
+  measuredGrid->addWidget(new QLabel("Grip detected", stateGroup), 1, 0);
+  measuredGrid->addWidget(m_gripDetectedValue, 1, 1);
+  measuredGrid->addWidget(m_measuredEffortCaption, 2, 0);
+  measuredGrid->addWidget(m_measuredEffortValue, 2, 1);
+  measuredGrid->addWidget(m_measuredEffortUnit, 2, 2);
+  measuredGrid->addWidget(m_measuredLabel, 3, 0, 1, 3);
   m_statusLabel->setSizePolicy(QSizePolicy::Preferred,
                                QSizePolicy::Preferred);
   m_measuredLabel->setMinimumWidth(180);
@@ -213,6 +217,10 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
   connect(m_stateTimer, &QTimer::timeout, this, [this]() {
     if (!m_sharedState) {
       return;
+    }
+    {
+      std::lock_guard<std::mutex> lock(m_sharedState->grip_mutex);
+      m_gripDetectedValue->setText(m_sharedState->grip.text(steadyNowNs()));
     }
     const bool standard_ready =
         m_actionClient && m_actionClient->action_server_is_ready();
@@ -307,23 +315,32 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
     const bool speed_ready = !m_sharedState->speed_control_available.load() ||
         speed_now_ns - m_sharedState->speed_confirmed_ns.load() <
             kSpeedPollIntervalNs + kSpeedReadTimeoutNs;
-    const bool command_ready =
+    pollStop();
+    const bool command_ready = !stopPending() &&
         state_fresh && standard_ready && has_limits && !safety_blocked && speed_ready &&
         !m_sharedState->faulted.load();
     setCommandWidgetsEnabled(command_ready);
     updateSpeedPanel(command_ready);
 
+    const auto stop_status = m_stopState ? m_stopState->status : QString{};
+    const auto withStopStatus = [&stop_status](const QString &status) {
+      return stop_status.isEmpty() ? status : status + '\n' + stop_status;
+    };
     if (m_sharedState->faulted.load()) {
-      setStatus("FAULT: restore valid state, then call recovery_controller/recover");
+      setStatus(withStopStatus("FAULT: restore valid state, then call recovery_controller/recover"));
       return;
     }
 
     if (has_measurement && !state_fresh) {
-      setStatus(QString("CONNECTION LOST: last state %1 ms ago")
-                    .arg(static_cast<qlonglong>(age_ms)));
+      setStatus(withStopStatus(QString("CONNECTION LOST: last state %1 ms ago")
+                                   .arg(static_cast<qlonglong>(age_ms))));
       return;
     }
 
+    if (!stop_status.isEmpty()) {
+      setStatus(stop_status);
+      return;
+    }
     const int action_status =
         m_sharedState->action_status.load(std::memory_order_acquire);
     switch (action_status) {
@@ -355,9 +372,9 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
       } else if (standard_ready) {
         setStatus(QString("Controller online; waiting for %1 on %2")
                       .arg(QString::fromStdString(m_jointName),
-                           m_jointStateSubscription
-                               ? QString::fromUtf8(m_jointStateSubscription->get_topic_name())
-                               : QString::fromStdString(m_jointStatesTopic)));
+                           m_gripperStateSubscription
+                               ? QString::fromUtf8(m_gripperStateSubscription->get_topic_name())
+                               : QString::fromStdString(m_gripperStateTopic)));
       } else if (controller_manager_ready) {
         setStatus("Controller manager online; gripper controller unavailable");
       } else {
@@ -371,6 +388,7 @@ GripperControlPanel::GripperControlPanel(QWidget *i_parent)
 
   connect(sendButton, &QPushButton::clicked, this,
           [this]() { sendGoal(m_targetSpinBox->value()); });
+  connect(m_stopButton, &QPushButton::clicked, this, [this]() { requestStop(); });
   connect(openButton, &QPushButton::clicked, this, [this]() {
     m_targetSpinBox->setValue(m_jointUpperM);
     sendGoal(m_jointUpperM);
@@ -386,7 +404,7 @@ GripperControlPanel::~GripperControlPanel() {
   if (m_stateTimer) {
     m_stateTimer->stop();
   }
-  m_jointStateSubscription.reset();
+  m_contactSpanSubscription.reset();
   m_limitSubscription.reset();
   m_gripperStateSubscription.reset();
   m_actionClient.reset();
@@ -399,6 +417,12 @@ void GripperControlPanel::onInitialize() {
   // timer may not run before the new namespace is attached, so an old state
   // sample must never keep these controls operable during that interval.
   setCommandWidgetsEnabled(false);
+  m_stopButton->setEnabled(false);
+  m_stopClient.reset();
+  m_stopState.reset();
+  m_gripDetectedValue->setText("Unknown");
+  // Discard the previous device's observations even when a rebind fails.
+  m_sharedState = std::make_shared<SharedState>();
   const auto abstraction = getDisplayContext()->getRosNodeAbstraction().lock();
   if (!abstraction) {
     setStatus("RViz ROS node is unavailable");
@@ -409,7 +433,6 @@ void GripperControlPanel::onInitialize() {
   // A remove/re-add or a panel Config reload starts a fresh observation
   // epoch. Do not let a sample from the previous namespace enable controls
   // while the new subscriptions are still waiting for state.
-  m_sharedState = std::make_shared<SharedState>();
   auto readDouble = [this](const char *i_key, double &io_value) {
     if (!m_panelSettings.readDouble(QString::fromUtf8(i_key), io_value)) {
       io_value = readOrDeclare(m_node, i_key, io_value);
@@ -426,11 +449,30 @@ void GripperControlPanel::onInitialize() {
   readDouble("maximum_effort_n", m_maximumEffortN);
   readDouble("default_effort_n", m_defaultEffortN);
   readString("joint_name", m_jointName);
+  readString("conventional_grip_direction", m_gripDirection);
+  readString("contact_spans_topic", m_contactSpansTopic);
+  if (m_gripDirection != "external" && m_gripDirection != "internal") {
+    setStatus("Unknown conventional grip direction");
+    return;
+  }
+  const bool internal = m_gripDirection == "internal";
   readString("action_name", m_actionName);
-  readString("joint_states_topic", m_jointStatesTopic);
   readString("limits_topic", m_limitsTopic);
   readString("gripper_state_topic", m_gripperStateTopic);
   readString("controller_manager_service", m_controllerManagerService);
+  m_targetCaption->setText(internal ? "Target internal span:" : "Target aperture:");
+  m_positionCaption->setText(internal ? "Internal span" : "Aperture");
+  m_targetSpinBox->setToolTip(internal ? "Distance between the outer contact faces, in metres"
+                                    : "Target task aperture in metres");
+  std::string taskLabel;
+  readString("task_position_label", taskLabel);
+  if (!internal && !taskLabel.empty()) {
+    m_targetCaption->setText("Target " + QString::fromStdString(taskLabel).toLower() + ":");
+    m_positionCaption->setText(QString::fromStdString(taskLabel));
+    m_targetSpinBox->setToolTip("Device-reported fingertip opening in metres");
+  }
+  m_openButton->setText(internal ? "Grip / expand" : "Open");
+  m_closeButton->setText(internal ? "Release / contract" : "Close");
   if (!std::isfinite(m_jointLowerM) || !std::isfinite(m_jointUpperM) ||
       m_jointUpperM <= m_jointLowerM) {
     m_jointLowerM = 0.0;
@@ -448,6 +490,13 @@ void GripperControlPanel::onInitialize() {
     m_defaultEffortN = m_minimumEffortN;
   }
   m_effortSpinBox->setRange(m_minimumEffortN, m_maximumEffortN);
+  std::string coordinateProfile{"2fg"};
+  readString("realtime_coordinate_profile", coordinateProfile);
+  const bool rgDefault = coordinateProfile == "rg" && m_minimumEffortN == 0.0;
+  m_effortSpinBox->setSpecialValueText(rgDefault ? "Default" : "");
+  m_effortSpinBox->setToolTip(rgDefault
+      ? "Enter 0 to use the configured default force. Higher force increases travel speed."
+      : "Force limit sent through the standard action effort field");
   const double effort = std::isfinite(m_savedEffortN)
                             ? m_savedEffortN
                             : m_defaultEffortN;
@@ -458,7 +507,7 @@ void GripperControlPanel::onInitialize() {
     m_targetSpinBox->setValue(
         std::clamp(m_savedTargetM, m_jointLowerM, m_jointUpperM));
   }
-  m_jointStateSubscription.reset();
+  m_contactSpanSubscription.reset();
   m_limitSubscription.reset();
   m_gripperStateSubscription.reset();
   m_actionClient.reset();
@@ -469,54 +518,18 @@ void GripperControlPanel::onInitialize() {
   m_controllerListClient =
       m_node->create_client<controller_manager_msgs::srv::ListControllers>(
           m_controllerManagerService);
+  const auto resolved_action = m_node->get_node_topics_interface()->resolve_topic_name(m_actionName);
+  const auto controller = resolved_action.substr(0, resolved_action.rfind('/'));
   try {
-    m_controllerParameterNode =
-        controllerNodeFromActionName(m_node, m_actionName);
-    if (!m_controllerParameterNode.empty()) {
-      m_speedGetParametersClient = m_node->create_client<GetParameters>(
-          serviceForController(m_controllerParameterNode, "get_parameters"));
-    }
+    m_stopClient = m_node->create_client<std_srvs::srv::Trigger>(controller + "/stop");
+    m_stopState = stopStateFor(m_node, m_stopClient->get_service_name());
+    m_speedGetParametersClient = m_node->create_client<GetParameters>(
+        controller + "/get_parameters");
   } catch (const std::exception &error) {
-    m_controllerParameterNode.clear();
-    RCLCPP_WARN(m_node->get_logger(), "Cannot resolve speed parameters: %s", error.what());
+    RCLCPP_WARN(m_node->get_logger(), "Cannot create gripper controller service clients: %s", error.what());
   }
   const auto state = m_sharedState;
-  const auto jointName = m_jointName;
-  m_jointStateSubscription =
-      m_node->create_subscription<sensor_msgs::msg::JointState>(
-          m_jointStatesTopic, rclcpp::SensorDataQoS(),
-          [state, jointName](
-              const sensor_msgs::msg::JointState::SharedPtr i_message) {
-            for (size_t index = 0; index < i_message->name.size(); ++index) {
-              if (i_message->name[index] != jointName) {
-                continue;
-              }
-              // This is the raw broadcaster stream, not the visualization
-              // filter. Unavailable task feedback must immediately revoke
-              // readiness; optional unavailable effort does not do so.
-              if (index >= i_message->position.size() ||
-                  !std::isfinite(i_message->position[index])) {
-                state->has_measurement.store(false, std::memory_order_release);
-                return;
-              }
-              const double position = i_message->position[index];
-              const double effort =
-                  index < i_message->effort.size()
-                      ? i_message->effort[index]
-                      : std::numeric_limits<double>::quiet_NaN();
-              state->measured_position.store(position,
-                                             std::memory_order_relaxed);
-              state->measured_effort.store(effort, std::memory_order_relaxed);
-              state->last_measurement_ns.store(
-                  std::chrono::duration_cast<std::chrono::nanoseconds>(
-                      std::chrono::steady_clock::now().time_since_epoch())
-                      .count(),
-                  std::memory_order_release);
-              state->has_measurement.store(true, std::memory_order_release);
-              break;
-            }
-          });
-  m_limitSubscription =
+  if (!internal) m_limitSubscription =
       m_node->create_subscription<control_msgs::msg::Float64Values>(
           m_limitsTopic, rclcpp::SensorDataQoS(),
           [state](const control_msgs::msg::Float64Values::SharedPtr message) {
@@ -533,13 +546,61 @@ void GripperControlPanel::onInitialize() {
             state->maximum_aperture_m.store(maximum, std::memory_order_relaxed);
             state->has_limits.store(true, std::memory_order_release);
           });
+  if (internal) {
+    m_contactSpanSubscription = m_node->create_subscription<onrobot_gripper_msgs::msg::ContactSpans>(
+        m_contactSpansTopic, rclcpp::SensorDataQoS(),
+        [state](const onrobot_gripper_msgs::msg::ContactSpans::SharedPtr msg) {
+          const double age = msg->sample_age.sec + msg->sample_age.nanosec * 1e-9;
+          const bool valid = msg->internal_span_valid && msg->internal_limits_valid &&
+              (msg->internal_span_source == onrobot_gripper_msgs::msg::ContactSpans::SOURCE_DEVICE_COMPENSATED ||
+               msg->internal_span_source == onrobot_gripper_msgs::msg::ContactSpans::SOURCE_DECLARATIVE) &&
+              std::isfinite(msg->internal_span) && std::isfinite(msg->minimum_internal_span) &&
+              std::isfinite(msg->maximum_internal_span) && msg->minimum_internal_span >= 0 &&
+              msg->minimum_internal_span < msg->maximum_internal_span && age >= 0 && age <= 0.5;
+          state->has_limits.store(valid);
+          if (!valid) {
+            state->has_measurement.store(false, std::memory_order_release);
+            return;
+          }
+          state->measured_position.store(msg->internal_span);
+          state->minimum_aperture_m.store(msg->minimum_internal_span);
+          state->maximum_aperture_m.store(msg->maximum_internal_span);
+          // Preserve source age rather than making a repeatedly published old
+          // device sample appear fresh at every ROS arrival.
+          state->last_measurement_ns.store(steadyNowNs() - static_cast<std::int64_t>(age * 1e9));
+          state->has_measurement.store(true, std::memory_order_release);
+        });
+  }
   m_gripperStateSubscription =
       m_node->create_subscription<onrobot_gripper_msgs::msg::GripperState>(
           m_gripperStateTopic, rclcpp::SensorDataQoS(),
-          [state](
-              const onrobot_gripper_msgs::msg::GripperState::SharedPtr msg) {
+          [state, internal, taskResource = m_jointName](
+              const onrobot_gripper_msgs::msg::GripperState::SharedPtr msg,
+              const rclcpp::MessageInfo &info) {
+            if (msg->task_resource != taskResource ||
+                (msg->model != "2fg7" && msg->model != "2fg14" &&
+                 msg->model != "rg2" && msg->model != "rg6" && msg->model != "rg2ft") ||
+                (internal && msg->model != "2fg7" && msg->model != "2fg14")) {
+              std::lock_guard<std::mutex> lock(state->grip_mutex);
+              state->grip.valid = false;
+              state->has_measurement.store(false, std::memory_order_release);
+              return;
+            }
+            {
+              std::lock_guard<std::mutex> lock(state->grip_mutex);
+              const bool advanced = state->grip.observe(*msg, info, steadyNowNs());
+              if (!internal && advanced) {
+                state->measured_position.store(msg->task_aperture);
+                state->last_measurement_ns.store(state->grip.observed_ns);
+                state->has_measurement.store(state->grip.valid, std::memory_order_release);
+              } else if (!internal && !state->grip.valid) {
+                state->has_measurement.store(false, std::memory_order_release);
+              }
+            }
             state->faulted.store(msg->fault_code != 0 || msg->connection_state ==
                 onrobot_gripper_msgs::msg::GripperState::CONNECTION_FAULTED);
+            state->measured_effort.store(msg->force_valid && std::isfinite(msg->force)
+                ? msg->force : std::numeric_limits<double>::quiet_NaN());
             state->safety_1_pushed.store(msg->safety_1_pushed);
             state->safety_1_triggered.store(msg->safety_1_triggered);
             state->safety_2_pushed.store(msg->safety_2_pushed);
@@ -552,9 +613,10 @@ void GripperControlPanel::onInitialize() {
     m_speedSpinBox->setEnabled(false);
   }
   RCLCPP_INFO(m_node->get_logger(),
-              "Gripper panel: joint '%s', feedback '%s', action '%s'",
-              m_jointName.c_str(), m_jointStateSubscription->get_topic_name(),
-              m_actionName.c_str());
+              "Gripper panel: task '%s', feedback '%s', action '%s'",
+              m_jointName.c_str(), internal ? m_contactSpanSubscription->get_topic_name()
+                                           : m_gripperStateSubscription->get_topic_name(),
+              resolved_action.c_str());
   setStatus("Connected to RViz ROS node; waiting for controller action");
 }
 
@@ -567,10 +629,15 @@ bool GripperControlPanel::hasFreshMeasurement() const {
   const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
       std::chrono::steady_clock::now().time_since_epoch()).count();
   const auto received = state->last_measurement_ns.load(std::memory_order_acquire);
-  return received > 0 && now >= received && now - received <= 1500000000LL;
+  std::lock_guard<std::mutex> lock(state->grip_mutex);
+  // Internal contact spans supply the displayed opening, but must never
+  // replace fresh typed identity and health information for command admission.
+  return received > 0 && now >= received && now - received <= 1500000000LL &&
+      state->grip.fresh(now);
 }
 
 void GripperControlPanel::sendGoal(double i_positionM) {
+  if (stopPending()) return;
   if (m_sharedState && m_sharedState->faulted.load()) {
     setCommandWidgetsEnabled(false);
     setStatus("FAULT: restore valid state, then call recovery_controller/recover");
@@ -598,7 +665,13 @@ void GripperControlPanel::sendGoal(double i_positionM) {
   }
 
   GripperAction::Goal goal;
-  goal.command.name = {m_jointName};
+  const auto stamp = m_node->now();
+  if (stamp.nanoseconds() == 0) {
+    setStatus("Waiting for ROS time");
+    return;
+  }
+  goal.command.header.stamp = stamp;
+  goal.command.name = {m_gripDirection == "internal" ? m_jointName + "/internal_span" : m_jointName};
   goal.command.position = {
       std::clamp(i_positionM, m_jointLowerM, m_jointUpperM)};
   goal.command.effort = {m_effortSpinBox->value()};
@@ -607,20 +680,26 @@ void GripperControlPanel::sendGoal(double i_positionM) {
   }
 
   const auto state = m_sharedState;
+  if (m_stopState) {
+    m_stopState->status.clear();
+  }
+  const auto generation = state->stop_generation.load();
   rclcpp_action::Client<GripperAction>::SendGoalOptions options;
-  options.goal_response_callback = [state](GoalHandle::SharedPtr i_goal) {
+  options.goal_response_callback = [state, generation](GoalHandle::SharedPtr i_goal) {
+    if (generation != state->stop_generation.load()) return;
     state->action_status.store(i_goal ? kActionAccepted : kActionRejected,
                                std::memory_order_release);
   };
   options.feedback_callback =
-      [state](GoalHandle::SharedPtr,
+      [state, generation](GoalHandle::SharedPtr,
               const std::shared_ptr<const GripperAction::Feedback> i_feedback) {
-        if (!i_feedback || i_feedback->state.position.empty()) {
+        if (generation != state->stop_generation.load() || !i_feedback || i_feedback->state.position.empty()) {
           return;
         }
         state->action_status.store(kActionMoving, std::memory_order_release);
       };
-  options.result_callback = [state](const GoalHandle::WrappedResult &i_result) {
+  options.result_callback = [state, generation](const GoalHandle::WrappedResult &i_result) {
+    if (generation != state->stop_generation.load()) return;
     int status = kActionAborted;
     switch (i_result.code) {
     case rclcpp_action::ResultCode::SUCCEEDED:
@@ -640,6 +719,75 @@ void GripperControlPanel::sendGoal(double i_positionM) {
   action_client->async_send_goal(goal, options);
   setStatus(QString("Sending %1 m goal")
                 .arg(goal.command.position.front(), 0, 'f', 4));
+}
+
+std::shared_ptr<GripperControlPanel::StopState> GripperControlPanel::stopStateFor(
+    const rclcpp::Node::SharedPtr &node, const char *service) {
+  // RViz panels access this registry on the GUI thread. Keep requests with the
+  // ROS node and resolved service when a panel is reloaded or removed.
+  using WeakNode = std::weak_ptr<rclcpp::Node>;
+  using Services = std::map<std::string, std::shared_ptr<StopState>>;
+  static std::map<WeakNode, Services, std::owner_less<WeakNode>> states;
+  for (auto entry = states.begin(); entry != states.end();) {
+    if (entry->first.expired()) {
+      entry = states.erase(entry);
+    } else {
+      ++entry;
+    }
+  }
+  auto &state = states[node][service];
+  if (!state) {
+    state = std::make_shared<StopState>();
+  }
+  return state;
+}
+
+void GripperControlPanel::requestStop() {
+  if (!m_stopState || stopPending() || !m_stopClient->service_is_ready()) return;
+  ++m_sharedState->stop_generation;
+  try {
+    m_stopState->pending.emplace(m_stopClient->async_send_request(
+        std::make_shared<std_srvs::srv::Trigger::Request>()));
+    m_stopState->pending_client = m_stopClient;
+    m_stopState->started_ns = steadyNowNs();
+    m_stopState->status = "Requesting Stop";
+    setCommandWidgetsEnabled(false);
+    m_stopButton->setEnabled(false);
+  } catch (const std::exception &) {
+    m_stopState->status = "Could not send Stop. Check the gripper.";
+  }
+  setStatus(m_stopState->status);
+}
+
+void GripperControlPanel::pollStop() {
+  if (stopPending()) {
+    auto &state = *m_stopState;
+    auto &pending = *state.pending;
+    if (pending.valid() &&
+        pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+      try {
+        const auto reply = pending.get();
+        state.status = reply->success ? "Stop submitted. Check standstill."
+            : "Stop unconfirmed. " + QString::fromStdString(reply->message);
+        state.pending.reset();
+        state.pending_client.reset();
+      } catch (const std::exception &) {
+        // A broken future leaves the delivery outcome unresolved.
+      }
+    }
+    if (state.pending) {
+      if (!state.pending->valid()) {
+        state.status = "Stop response unavailable. Motion disabled.";
+      } else if (steadyNowNs() - state.started_ns >= kStopReplyNoticeNs) {
+        state.status = "Waiting for Stop response. Motion disabled.";
+      }
+    }
+  }
+  m_stopButton->setEnabled(m_stopState && !stopPending() && m_stopClient->service_is_ready());
+}
+
+bool GripperControlPanel::stopPending() const {
+  return m_stopState && m_stopState->pending.has_value();
 }
 
 void GripperControlPanel::updateMeasuredState(double i_positionM,
@@ -732,7 +880,7 @@ void GripperControlPanel::updateSpeedPanel(bool command_ready) {
   m_speedSpinBox->setMaximum(m_sharedState->speed_model.load() == 14 ? 0.360 : 0.400);
   m_speedSpinBox->setEnabled(command_ready);
   m_speedStatusLabel->setText(command_ready
-      ? "Used by the next Open, Close or Send target."
+      ? "Used by the next command."
       : "Waiting for current controller and feedback.");
 }
 
@@ -753,7 +901,8 @@ void GripperControlPanel::load(const rviz_common::Config &i_config) {
   m_panelSettings.readDouble("default_effort_n", m_defaultEffortN);
   m_panelSettings.readString("joint_name", m_jointName);
   m_panelSettings.readString("action_name", m_actionName);
-  m_panelSettings.readString("joint_states_topic", m_jointStatesTopic);
+  m_panelSettings.readString("conventional_grip_direction", m_gripDirection);
+  m_panelSettings.readString("contact_spans_topic", m_contactSpansTopic);
   m_panelSettings.readString("limits_topic", m_limitsTopic);
   m_panelSettings.readString("gripper_state_topic", m_gripperStateTopic);
   m_panelSettings.readString("controller_manager_service",
@@ -793,7 +942,8 @@ void GripperControlPanel::save(rviz_common::Config i_config) const {
   m_panelSettings.writeDouble("default_effort_n", m_defaultEffortN);
   m_panelSettings.writeString("joint_name", m_jointName);
   m_panelSettings.writeString("action_name", m_actionName);
-  m_panelSettings.writeString("joint_states_topic", m_jointStatesTopic);
+  m_panelSettings.writeString("conventional_grip_direction", m_gripDirection);
+  m_panelSettings.writeString("contact_spans_topic", m_contactSpansTopic);
   m_panelSettings.writeString("limits_topic", m_limitsTopic);
   m_panelSettings.writeString("gripper_state_topic", m_gripperStateTopic);
   m_panelSettings.writeString("controller_manager_service",

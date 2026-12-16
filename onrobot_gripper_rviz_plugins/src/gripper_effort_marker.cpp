@@ -9,7 +9,7 @@
 
 #include <geometry_msgs/msg/wrench_stamped.hpp>
 #include <rclcpp/rclcpp.hpp>
-#include <sensor_msgs/msg/joint_state.hpp>
+#include <onrobot_gripper_msgs/msg/gripper_state.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 
 class GripperEffortMarkerNode : public rclcpp::Node
@@ -18,9 +18,8 @@ public:
   GripperEffortMarkerNode()
   : Node("gripper_effort_marker")
   {
-    joint_name_ = declare_parameter<std::string>("joint_name", "grip_stroke");
-    joint_state_topic_ = declare_parameter<std::string>(
-      "joint_state_topic", "/joint_states");
+    gripper_state_topic_ = declare_parameter<std::string>(
+      "gripper_state_topic", "gripper_state_broadcaster/state");
     marker_topic_ = declare_parameter<std::string>(
       "marker_topic", "/gripper_effort_marker");
     frame_id_ = declare_parameter<std::string>(
@@ -29,6 +28,7 @@ public:
       "wrench_frame_id", "gripper_effort_frame");
     wrench_topic_ = declare_parameter<std::string>(
       "wrench_topic", "/gripper_effort_wrench");
+    replay_mode_ = declare_parameter<bool>("replay_mode", false);
 
     max_force_n_ = declare_parameter<double>("max_force_n", 140.0);
     max_arrow_length_m_ = declare_parameter<double>("max_arrow_length_m", 0.10);
@@ -48,35 +48,48 @@ public:
     wrench_publisher_ = create_publisher<geometry_msgs::msg::WrenchStamped>(
       wrench_topic_, 10);
 
-    joint_state_subscription_ = create_subscription<sensor_msgs::msg::JointState>(
-      joint_state_topic_,
-      rclcpp::QoS(10),
+    gripper_state_subscription_ = create_subscription<onrobot_gripper_msgs::msg::GripperState>(
+      gripper_state_topic_,
+      rclcpp::SensorDataQoS(),
       std::bind(
-        &GripperEffortMarkerNode::joint_state_callback,
+        &GripperEffortMarkerNode::gripper_state_callback,
         this,
-        std::placeholders::_1));
+        std::placeholders::_1, std::placeholders::_2));
 
     RCLCPP_INFO(
       get_logger(),
-      "Visualizing effort for joint '%s' on '%s' in frame '%s'",
-      joint_name_.c_str(), marker_topic_.c_str(), frame_id_.c_str());
+      "Visualizing gripper force on '%s' in frame '%s'",
+      marker_topic_.c_str(), frame_id_.c_str());
   }
 
 private:
-  void joint_state_callback(const sensor_msgs::msg::JointState::SharedPtr message)
+  void gripper_state_callback(const onrobot_gripper_msgs::msg::GripperState::SharedPtr message,
+                              const rclcpp::MessageInfo &info)
   {
-    const auto joint = std::find(message->name.begin(), message->name.end(), joint_name_);
-    if (joint == message->name.end()) {
-      return;
+    const auto &gid = info.get_rmw_message_info().publisher_gid;
+    const std::string publisher(reinterpret_cast<const char *>(gid.data), sizeof(gid.data));
+    if (publisher != state_publisher_) {
+      state_publisher_ = publisher;
+      last_sequence_ = 0;
+      last_stamp_ns_ = 0;
     }
-
-    const auto index = static_cast<std::size_t>(
-      std::distance(message->name.begin(), joint));
-    if (index >= message->effort.size() || !std::isfinite(message->effort[index])) {
-      return;
-    }
-
-    const double signed_effort_n = message->effort[index];
+    const auto &headerStamp = message->header.stamp;
+    const std::int64_t stamp = headerStamp.sec >= 0 && headerStamp.nanosec < 1000000000u
+        ? static_cast<std::int64_t>(headerStamp.sec) * 1000000000LL + headerStamp.nanosec
+        : 0;
+    // This node only draws markers. Playback may seek or loop within one
+    // publisher; live command panels retain their stricter freshness rules.
+    if (replay_mode_ && stamp > 0 && last_stamp_ns_ > 0 && stamp < last_stamp_ns_)
+      last_sequence_ = 0;
+    if (stamp > 0) last_stamp_ns_ = stamp;
+    if (message->sample_sequence <= last_sequence_) return;
+    last_sequence_ = message->sample_sequence;
+    // Invalid force is never displayed as zero or retained as a new sample.
+    const double age = message->sample_age.sec + message->sample_age.nanosec * 1e-9;
+    if (!message->force_valid || !std::isfinite(message->force) ||
+        message->sample_age.nanosec >= 1000000000u ||
+        !std::isfinite(age) || age < 0.0 || age > 0.5) return;
+    const double signed_effort_n = message->force;
     const double force_n = std::abs(signed_effort_n);
     // Preserve the sign for the direction, while using the absolute value
     // for the 0..140 N length and color scale. Zero points in +Z.
@@ -166,8 +179,11 @@ private:
     marker.color.a = 1.0F;
   }
 
-  std::string joint_name_;
-  std::string joint_state_topic_;
+  std::string gripper_state_topic_;
+  std::string state_publisher_;
+  std::uint64_t last_sequence_{0};
+  std::int64_t last_stamp_ns_{0};
+  bool replay_mode_{false};
   std::string marker_topic_;
   std::string frame_id_;
   std::string wrench_frame_id_;
@@ -180,8 +196,8 @@ private:
 
   rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr marker_publisher_;
   rclcpp::Publisher<geometry_msgs::msg::WrenchStamped>::SharedPtr wrench_publisher_;
-  rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr
-    joint_state_subscription_;
+  rclcpp::Subscription<onrobot_gripper_msgs::msg::GripperState>::SharedPtr
+    gripper_state_subscription_;
 };
 
 int main(int argc, char **argv)

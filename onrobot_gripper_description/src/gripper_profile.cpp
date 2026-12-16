@@ -145,7 +145,7 @@ void mergeCustom(YAML::Node &base, const YAML::Node &custom,
   }
   for (const char *key : {"aperture_domain", "safe_q_domain", "physical_joint",
                           "task_joint", "profile_hash", "source_profile",
-                          "resolved", "source_hash"}) {
+                          "resolved", "source_hash", "isaac_rg_x_limits"}) {
     base.remove(key);
   }
   // A custom profile may not replace mechanism/task/law fields. The strict
@@ -190,6 +190,35 @@ std::string sha256(const std::string &input) {
   return out.str();
 }
 
+bool canonicalRgXMap(const GripperProfile &profile, bool native) {
+  const bool rg6 = profile.model() == "rg6";
+  if ((!rg6 && profile.model() != "rg2") || profile.revision() != 1 ||
+      profile.name() != (rg6 ? "rg6_x_inward" : "rg2_x_inward") ||
+      profile.geometryIdentity() != (rg6 ? "rg6-x-inward-cad-v1" : "rg2-x-inward-cad-v1"))
+    return false;
+  const auto &map = profile.map();
+  const double length = rg6 ? .08 : .055;
+  const double thickness = rg6 ? .0063 : .005;
+  const double compensation = rg6 ? .0105 : .0075;
+  const double phase = rg6 ? -.052524147149517135 : -.04547021241699715;
+  const double cad_upper = rg6 ? 1.2978487644385668 : 1.3136012652574625;
+  const double radians = std::acos(-1.0) / 180.0;
+  const double upper = native ? static_cast<float>(cad_upper / radians) * radians : cad_upper;
+  const double mechanism_upper = native ? upper + phase :
+      (rg6 ? 1.2453246172890498 : 1.2681310528404652);
+  const auto gap = [=](double q) {
+    return 2.0 * (length * std::sin(q + phase) - thickness + compensation) - .0046 - .0046;
+  };
+  return map.law() == LawType::RgSine && map.m0() == 0.0 &&
+      map.length() == length && map.thickness() == thickness &&
+      map.compensation() == compensation && map.scale() == 1.0 &&
+      map.thetaReference() == phase && map.leftOffset() == .0046 && map.rightOffset() == .0046 &&
+      map.jointDomain().minimum == 0.0 && map.jointDomain().maximum == upper &&
+      map.mechanismDomain().minimum == phase && map.mechanismDomain().maximum == mechanism_upper &&
+      map.apertureDomain().minimum == gap(0.0) && map.apertureDomain().maximum == gap(upper) &&
+      profile.safeAperture().maximum <= (rg6 ? .1508 : .1008);
+}
+
 GripperProfile parseNode(const YAML::Node &input, const std::string &source) {
   if (!input || !input.IsMap()) fail(source + " must contain a YAML map");
   requireMap(input, source,
@@ -198,7 +227,7 @@ GripperProfile parseNode(const YAML::Node &input, const std::string &source) {
               "task_coordinate", "law", "contact_offsets", "safe_aperture",
               "aperture_domain",
               "geometry_identity", "base_profile", "source_profile",
-              "profile_hash", "resolved", "safe_q_domain",
+              "profile_hash", "resolved", "safe_q_domain", "isaac_rg_x_limits",
               "physical_joint", "task_joint"});
   requireKeys(input, source,
               {"schema_version", "name", "revision", "model",
@@ -206,7 +235,7 @@ GripperProfile parseNode(const YAML::Node &input, const std::string &source) {
                "law"});
   const bool resolved = input["resolved"] && value<bool>(input, "resolved");
   if (!resolved && (input["aperture_domain"] || input["safe_q_domain"] ||
-                    input["physical_joint"] || input["task_joint"] ||
+                    input["physical_joint"] || input["task_joint"] || input["isaac_rg_x_limits"] ||
                     input["profile_hash"] || input["source_profile"]))
     fail(source + " contains resolved-only fields without resolved: true");
   if (input["base_profile"])
@@ -348,16 +377,30 @@ GripperProfile parseNode(const YAML::Node &input, const std::string &source) {
                    right);
   auto profile = GripperProfile(name, model, revision, geometry, source,
                                 std::move(map), safe);
+  if (input["isaac_rg_x_limits"]) {
+    if (!value<bool>(input, "isaac_rg_x_limits"))
+      fail(source + ".isaac_rg_x_limits must be true when present");
+    profile = profile.withIsaacRgXLimits();
+    const auto declared_safe = domain(input["safe_aperture"], source + ".safe_aperture");
+    const auto declared_task = domain(input["task_coordinate"], source + ".task_coordinate");
+    if (profile.map().jointDomain().maximum != joint_domain.maximum ||
+        profile.map().mechanismDomain().maximum != mechanism_domain.maximum ||
+        declared_safe.minimum != safe.minimum || declared_safe.maximum != safe.maximum ||
+        declared_task.minimum != safe.minimum || declared_task.maximum != safe.maximum)
+      fail(source + " has inconsistent native RG X limits");
+  }
+  if (resolved && profile.usesIsaacRgXLimits() && !input["isaac_rg_x_limits"])
+    fail(source + " is missing its native RG X endpoint marker");
   if (resolved) {
     const auto expected_aperture = domain(input["aperture_domain"], source + ".aperture_domain");
-    if (std::abs(expected_aperture.minimum - profile.map().apertureDomain().minimum) > kEpsilon ||
-        std::abs(expected_aperture.maximum - profile.map().apertureDomain().maximum) > kEpsilon)
+    const double tolerance = profile.usesIsaacRgXLimits() ? 0.0 : kEpsilon;
+    if (std::abs(expected_aperture.minimum - profile.map().apertureDomain().minimum) > tolerance ||
+        std::abs(expected_aperture.maximum - profile.map().apertureDomain().maximum) > tolerance)
       fail(source + ".aperture_domain does not match the map");
     const auto expected_q = domain(input["safe_q_domain"], source + ".safe_q_domain");
-    const double q0 = profile.map().apertureToJoint(profile.safeAperture().minimum);
-    const double q1 = profile.map().apertureToJoint(profile.safeAperture().maximum);
-    if (std::abs(expected_q.minimum - std::min(q0, q1)) > kEpsilon ||
-        std::abs(expected_q.maximum - std::max(q0, q1)) > kEpsilon)
+    const auto safe_joint = profile.safeJoint();
+    if (std::abs(expected_q.minimum - safe_joint.minimum) > tolerance ||
+        std::abs(expected_q.maximum - safe_joint.maximum) > tolerance)
       fail(source + ".safe_q_domain does not match the map");
     if (value<std::string>(input, "physical_joint") !=
             (is_two_fg ? "finger_stroke" : "finger_joint") ||
@@ -548,15 +591,66 @@ GripperProfile::GripperProfile(std::string name, std::string model, int revision
     fail("safe aperture is outside the map domain");
   profile_hash_ = sha256(canonical(name_, model_, revision_, geometry_identity_,
                                    map_, safe_aperture_));
+  if (usesIsaacRgXLimits())
+    profile_hash_ = sha256(profile_hash_ + "/isaac_rg_x_limits");
 }
 
 GripperProfile GripperProfile::load(const std::string &path) {
   return loadPath(std::filesystem::path(path), 0);
 }
 
+GripperProfile GripperProfile::withIsaacRgXLimits() const {
+  const bool rg6 = model_ == "rg6";
+  if (usesIsaacRgXLimits()) return *this;
+  if (!canonicalRgXMap(*this, false))
+    fail("Expected an unchanged canonical inward RG X fingertip profile");
+
+  // USD stores the stop in binary32 degrees. Preserve the CAD linkage in the
+  // interior and the specified decimal aperture at the physical stop.
+  const double radians = std::acos(-1.0) / 180.0;
+  const double ideal = map_.apertureToJoint(rg6 ? .1508 : .1008);
+  const double upper = static_cast<float>(ideal / radians) * radians;
+  const double theta = upper + map_.thetaReference();
+  const double gap = 2.0 * (map_.length() * std::sin(theta) - map_.thickness() +
+                            map_.compensation()) - map_.leftOffset() - map_.rightOffset();
+  KinematicMap native(map_.law(), {map_.mechanismDomain().minimum, theta},
+                      {map_.jointDomain().minimum, upper}, {map_.apertureDomain().minimum, gap},
+                      map_.m0(), map_.length(), map_.thickness(), map_.compensation(),
+                      map_.scale(), map_.thetaReference(), map_.leftOffset(), map_.rightOffset());
+  return GripperProfile(name_, model_, revision_, geometry_identity_, source_, native, safe_aperture_);
+}
+
+bool GripperProfile::usesIsaacRgXLimits() const noexcept {
+  // Derive this from the existing map, not an added data member. Older compiled
+  // consumers must preserve the rule when they copy or assign a profile.
+  return canonicalRgXMap(*this, true);
+}
+
+GripperProfile GripperProfile::withSafeAperture(Domain aperture) const {
+  if (aperture.minimum < safe_aperture_.minimum || aperture.maximum > safe_aperture_.maximum)
+    fail("A planning cap must narrow the existing safe aperture");
+  return GripperProfile(name_, model_, revision_, geometry_identity_, source_, map_, aperture);
+}
+
 Domain GripperProfile::safeJoint() const {
-  const double a = map_.apertureToJoint(safe_aperture_.minimum);
-  const double b = map_.apertureToJoint(safe_aperture_.maximum);
+  if (usesIsaacRgXLimits() && safe_aperture_.maximum == (model_ == "rg6" ? .1508 : .1008))
+    return {map_.apertureToJoint(safe_aperture_.minimum), map_.jointDomain().maximum};
+  const auto planning_joint = [this](double aperture) {
+    // Round the complete endpoint sum once for planning. Keep the map's
+    // arithmetic unchanged: inherited profiles and their hashes depend on it.
+    // Exact comparison preserves intentionally narrower custom limits.
+    if (map_.law() == LawType::TwoFingerLinear) {
+      for (const double endpoint : {map_.jointDomain().minimum, map_.jointDomain().maximum}) {
+        const double endpoint_aperture = static_cast<double>(
+            static_cast<long double>(map_.m0()) + 2.0L * endpoint +
+            map_.leftOffset() + map_.rightOffset());
+        if (aperture == endpoint_aperture) return endpoint;
+      }
+    }
+    return map_.apertureToJoint(aperture);
+  };
+  const double a = planning_joint(safe_aperture_.minimum);
+  const double b = planning_joint(safe_aperture_.maximum);
   return {std::min(a, b), std::max(a, b)};
 }
 
@@ -574,7 +668,12 @@ double GripperProfile::apertureToPlanningJoint(double aperture) const {
   if (!std::isfinite(aperture) || aperture < safe_aperture_.minimum ||
       aperture > safe_aperture_.maximum)
     fail("planning aperture is outside its safe domain");
-  return boundedResult(map_.apertureToJoint(aperture), safeJoint(),
+  const auto joint = safeJoint();
+  if (usesIsaacRgXLimits() || map_.law() == LawType::TwoFingerLinear) {
+    if (aperture == safe_aperture_.minimum) return joint.minimum;
+    if (aperture == safe_aperture_.maximum) return joint.maximum;
+  }
+  return boundedResult(map_.apertureToJoint(aperture), joint,
                        "aperture-to-planning-joint");
 }
 
@@ -591,6 +690,8 @@ std::string GripperProfile::resolvedYaml() const {
   YAML::Emitter out;
   out.SetIndent(2);
   out << YAML::BeginMap;
+  if (usesIsaacRgXLimits())
+    out << YAML::Key << "isaac_rg_x_limits" << YAML::Value << true;
   out << YAML::Key << "schema_version" << YAML::Value << 2;
   out << YAML::Key << "name" << YAML::Value << name_;
   out << YAML::Key << "revision" << YAML::Value << revision_;
@@ -640,12 +741,11 @@ std::string GripperProfile::resolvedYaml() const {
   out << YAML::Key << "maximum" << YAML::Value << safe_aperture_.maximum;
   out << YAML::EndMap;
   out << YAML::Key << "safe_q_domain" << YAML::Value << YAML::BeginMap;
-  const double safe_q0 = map_.apertureToJoint(safe_aperture_.minimum);
-  const double safe_q1 = map_.apertureToJoint(safe_aperture_.maximum);
+  const auto safe_joint = safeJoint();
   out << YAML::Key << "minimum" << YAML::Value
-      << std::min(safe_q0, safe_q1);
+      << safe_joint.minimum;
   out << YAML::Key << "maximum" << YAML::Value
-      << std::max(safe_q0, safe_q1);
+      << safe_joint.maximum;
   out << YAML::EndMap;
   out << YAML::Key << "contact_offsets" << YAML::Value << YAML::BeginMap;
   out << YAML::Key << "left" << YAML::Value << map_.leftOffset();

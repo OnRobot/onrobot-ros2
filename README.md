@@ -7,25 +7,20 @@
 *One System, Zero Complexity.*
 
 Control and visualize OnRobot grippers with ROS 2 Jazzy and `ros2_control`.
-Use conventional actions, realtime control, device diagnostics, RViz panels,
-MoveIt 2 and Isaac Sim integration through the same ROS workspace.
+Use the same workspace to commission hardware, try the RViz controls without a
+gripper, or connect to Isaac Sim. This release supports 2FG7, 2FG14, RG2,
+RG6 and RG2-FT. See [supported devices and backends](docs/supported-devices.md)
+for each model's controls, sensors and evaluation status.
 
-| Models | Conventional control | Realtime control | Isaac assets |
-|---|---|---|---|
-| 2FG7, 2FG14 | Opening width (aperture) action | Position, velocity, closing-force approaches | Yes |
-| RG2, RG6 | Opening width (aperture) action | Position, mechanism angular velocity | Yes |
-| 3FG15, 3FG25 | External-diameter commands (evaluation only) | No | No |
-
-See [supported devices and backends](docs/supported-devices.md) for the
-capabilities and limits of each path.
+If you only want a standalone simulation, open the README in the
+[Isaac Sim repository](https://github.com/OnRobot/onrobot-isaacsim). You do not
+need ROS or the Tool API for those examples.
 
 ## Install and try without hardware
 
-Download the Tool API Debian packages from the
-[latest release](https://github.com/OnRobot/onrobot-tool-api/releases/latest).
-
-Use Ubuntu 24.04 amd64 and ROS 2 Jazzy. Install the matching Tool API runtime
-and development packages from the supplied DEB directory:
+On Ubuntu 24.04 amd64 with ROS 2 Jazzy, download the matching runtime and
+development packages from [OnRobot Tool API releases](https://github.com/OnRobot/onrobot-tool-api/releases).
+From the directory containing the two `.deb` files, run:
 
 ```bash
 sudo apt install \
@@ -33,12 +28,15 @@ sudo apt install \
   ./libonrobot-tool-api-dev_*_amd64.deb
 ```
 
-Tool API source is not required. Put this repository in `src/onrobot-ros2`
-with the [matching asset dependency](onrobot_gripper_isaac/README.md#asset-dependency);
-supplied bundles already contain it. From the workspace root:
+The [Isaac Sim repository](https://github.com/OnRobot/onrobot-isaacsim) provides the
+assets used by ROS. If you have not set up a workspace, clone this repository
+into `src/onrobot-ros2` and the matching Isaac release into `src/onrobot-isaacsim`.
+For a Git checkout, [download the assets with Git LFS](onrobot_gripper_isaac/README.md#asset-dependency).
+You do not need the Tool API source. From the workspace root:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
+# Skip rosdep if all ROS dependencies are already installed or supplied offline.
 rosdep install --from-paths src/onrobot-ros2 --ignore-src -r -y \
   --skip-keys onrobot_tool_api
 colcon build --base-paths src/onrobot-ros2 --packages-up-to onrobot_ros2 --symlink-install \
@@ -67,6 +65,7 @@ safety-rated functions.
 
 | Task | Guide |
 |---|---|
+| Vacuum channel control and feedback | [VG10/VGC10](onrobot_gripper_demos/doc/VACUUM_CONTROL.md) |
 | First fake or real motion | [Getting started](GETTING_STARTED.md) |
 | Setup checks and USB connection | [Commissioning](docs/hardware-commissioning.md) |
 | Position, velocity and closing-force control | [Realtime control](docs/realtime-control.md) |

@@ -3,8 +3,49 @@
 # OnRobot gripper descriptions
 
 This package defines shared finger profiles and coordinate mappings for the
-supported parallel grippers. Each model package contains its URDF/Xacro and
+supported grippers. Each model package contains its URDF/Xacro and
 meshes. Put custom-finger geometry in your application package.
+
+For standard selections, numerical custom files, the standalone resolver and
+2FG7/2FG14 inward fake/Isaac support, see
+[tool configuration](doc/tool_configuration.md).
+
+For detachable robot-side mounts, see
+[Quick Changer assemblies](doc/quick_changer.md).
+
+For evaluation VGC10 cup layouts, use
+[`vacuum_configuration`](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_vgc10/README.md).
+It resolves component poses, fixed cup frames and provisional mass properties
+from the VGC10 catalog for description and asset consumers. For VG10 passive
+arms and per-link cup poses, use
+[`vg10_configuration`](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_vg10/README.md).
+
+## Mass
+
+The listed totals are sums of modeled link masses. The 2FG7 uses 28 g for
+each silicone or aluminum fingertip.
+
+| Model | Total mass (kg) |
+|---|---:|
+| 2FG7 | 1.148 |
+| 2FG14 | 1.543504 |
+| RG2 | 0.875575 |
+| RG6 | 1.384 |
+| 3FG15 | 1.284 |
+| 3FG25 | 1.734 |
+| RG2-FT | 0.954351 |
+
+The 2FG7 total includes the Quick Changer once. Do not add its mass again.
+2FG7 and 2FG14 totals use the supplied per-link masses. The 2FG14 base is
+1.4087 kg; its finger-base and fingertip masses retain the existing CAD values.
+RG2 and RG2-FT totals use the measured per-link masses supplied for those
+models. Mass updates retain the existing local center-of-mass origins and
+inertia tensors; these values are not recalibrated by changing mass alone.
+For RG2, RG6, 3FG15 and 3FG25, the existing Quick Changer contribution remains
+included once. The RG6 and 3FG base masses retain the existing correction to
+nominal product weight. Optional fingertips, extensions and custom attachments
+change the total by their own mass. The displayed RG2 totals are rounded; do
+not adjust a link mass to reach the rounded value.
 
 ## Coordinates
 
@@ -32,6 +73,13 @@ action adapter. See the [MoveIt integration](https://github.com/OnRobot/onrobot-
 `grip_stroke` remains the semantic task coordinate used by standard ROS
 control; simulation backends must not treat it as a second independently driven
 articulation.
+
+For evaluation 3FG15/3FG25, `ThreeFingerGeometry` provides the shared native-angle,
+physical-angle and external/internal diameter conversion used by fake control
+and MoveIt. Resolve stock selections from `config/three_finger_configurations.yaml`;
+keep the tip diameter and visual angle offset explicit. Checked planning
+conversions reject non-finite and out-of-range commands. The hardware header
+retains its existing geometry type aliases for source compatibility.
 
 ## Custom-finger attachment
 

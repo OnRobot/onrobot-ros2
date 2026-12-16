@@ -1,4 +1,17 @@
 <library path="onrobot_gripper_controller">
+<class name="onrobot_gripper_controllers/Vgp20Controller" type="onrobot_gripper_controllers::Vgp20Controller" base_class_type="controller_interface::ControllerInterface">
+    <description>Typed VGP20 channel commands, feedback and explicit recovery.</description>
+  </class>
+  <class name="onrobot_gripper_controllers/VacuumController"
+    type="onrobot_gripper_controllers::VacuumController"
+    base_class_type="controller_interface::ControllerInterface">
+    <description>VG10/VGC10 vacuum channel services and measured feedback.</description>
+  </class>
+  <class name="onrobot_gripper_controllers/ThreeFingerCommandController"
+    type="onrobot_gripper_controllers::ThreeFingerCommandController"
+    base_class_type="controller_interface::ControllerInterface">
+    <description>Conventional external/internal 3FG Move and Grip with Stop and cancellation.</description>
+  </class>
   <class
     name="onrobot_gripper_controllers/ParallelGripperActionController"
     type="onrobot_gripper_controllers::ParallelGripperActionController"

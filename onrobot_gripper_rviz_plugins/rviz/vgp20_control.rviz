@@ -1,0 +1,13 @@
+Panels:
+  - Class: onrobot_gripper_rviz_plugins/Vgp20ControlPanel
+    Name: VGP20 control
+Visualization Manager:
+  Class: ""
+  Displays: []
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: vgp20_mount
+    Frame Rate: 30
+  Name: root
+Window Geometry: {Height: 850, Width: 1100, X: 0, Y: 0}

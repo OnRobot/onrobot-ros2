@@ -8,7 +8,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG BUILD_JOBS=2
 WORKDIR /opt/onrobot-bundle
 
-COPY README.md SHA256SUMS BUNDLE_MANIFEST.json ./
+COPY SHA256SUMS BUNDLE_MANIFEST.json ./
 COPY tool-api-debs/ ./tool-api-debs/
 COPY src/onrobot-ros2/ ./src/onrobot-ros2/
 

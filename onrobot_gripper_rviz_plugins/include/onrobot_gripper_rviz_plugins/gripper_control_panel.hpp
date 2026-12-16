@@ -5,6 +5,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,9 +19,12 @@
 #include <rcl_interfaces/srv/get_parameters.hpp>
 #include <rclcpp_action/rclcpp_action.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
+#include <std_srvs/srv/trigger.hpp>
+#include <onrobot_gripper_msgs/msg/contact_spans.hpp>
 
 #include <rviz_common/panel.hpp>
 
+#include "onrobot_gripper_rviz_plugins/grip_observation.hpp"
 #include "onrobot_gripper_rviz_plugins/panel_settings.hpp"
 
 class QLabel;
@@ -56,6 +60,16 @@ private:
   using GoalHandle = rclcpp_action::ClientGoalHandle<GripperAction>;
   using GetParameters = rcl_interfaces::srv::GetParameters;
   using GetParametersClient = rclcpp::Client<GetParameters>;
+  using StopClient = rclcpp::Client<std_srvs::srv::Trigger>;
+
+  struct StopState {
+    StopClient::SharedPtr pending_client;
+    std::optional<StopClient::FutureAndRequestId> pending;
+    std::int64_t started_ns{0};
+    QString status;
+  };
+  static std::shared_ptr<StopState> stopStateFor(
+      const rclcpp::Node::SharedPtr &node, const char *service);
 
   // ROS callbacks run on RViz's executor thread; widgets belong to the Qt GUI
   // thread. Callbacks store the latest sample here for the GUI to read. This
@@ -77,6 +91,8 @@ private:
     std::atomic<bool> safety_2_triggered{false};
     std::atomic<bool> safety_dc_error{false};
     std::atomic<bool> faulted{false};
+    std::mutex grip_mutex;
+    detail::GripObservation grip;
     std::atomic<bool> speed_control_available{false};
     std::atomic<bool> speed_read_in_flight{false};
     std::atomic<int> speed_model{0};
@@ -87,9 +103,13 @@ private:
     // 0 idle, 1 accepted, 2 feedback/moving, 3 succeeded, 4 canceled,
     // 5 aborted, 6 rejected.  ROS callbacks write this; Qt reads it.
     std::atomic<int> action_status{0};
+    std::atomic<std::uint64_t> stop_generation{0};
   };
 
   void sendGoal(double i_positionM);
+  void requestStop();
+  void pollStop();
+  bool stopPending() const;
   bool hasFreshMeasurement() const;
   void updateMeasuredState(double i_positionM, double i_effortN);
   void setCommandWidgetsEnabled(bool i_enabled);
@@ -99,11 +119,13 @@ private:
 
   rclcpp::Node::SharedPtr m_node;
   rclcpp_action::Client<GripperAction>::SharedPtr m_actionClient;
+  StopClient::SharedPtr m_stopClient;
+  std::shared_ptr<StopState> m_stopState;
   rclcpp::Client<controller_manager_msgs::srv::ListControllers>::SharedPtr
       m_controllerListClient;
   GetParametersClient::SharedPtr m_speedGetParametersClient;
-  rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr
-      m_jointStateSubscription;
+  rclcpp::Subscription<onrobot_gripper_msgs::msg::ContactSpans>::SharedPtr
+      m_contactSpanSubscription;
   rclcpp::Subscription<control_msgs::msg::Float64Values>::SharedPtr
       m_limitSubscription;
   rclcpp::Subscription<onrobot_gripper_msgs::msg::GripperState>::SharedPtr
@@ -116,17 +138,17 @@ private:
   double m_maximumEffortN{95.0};
   double m_defaultEffortN{10.0};
   std::string m_jointName{"grip_stroke"};
+  std::string m_gripDirection{"external"};
+  std::string m_contactSpansTopic{"gripper_state_broadcaster/contact_spans"};
   // Relative defaults follow the RViz node namespace.  Absolute names remain
   // available through the panel-local settings for shared RViz processes.
   std::string m_actionName{"gripper_controller/gripper_cmd"};
   // Control observes the gripper broadcaster, not the workcell's aggregated
   // visualization topic, which may contain only another robot's joints.
-  std::string m_jointStatesTopic{"joint_state_broadcaster/joint_states"};
   std::string m_limitsTopic{"parallel_gripper_limit_broadcaster/values"};
   std::string m_gripperStateTopic{"gripper_state_broadcaster/state"};
   std::string m_controllerManagerService{
       "controller_manager/list_controllers"};
-  std::string m_controllerParameterNode;
   std::vector<QWidget *> m_commandWidgets;
   bool m_commandWidgetsEnabled{false};
   mutable PanelSettings m_panelSettings;
@@ -134,9 +156,15 @@ private:
   double m_savedEffortN{std::numeric_limits<double>::quiet_NaN()};
 
   QDoubleSpinBox *m_targetSpinBox{nullptr};
+  QLabel *m_targetCaption{nullptr};
+  QLabel *m_positionCaption{nullptr};
+  QPushButton *m_openButton{nullptr};
+  QPushButton *m_closeButton{nullptr};
+  QPushButton *m_stopButton{nullptr};
   QDoubleSpinBox *m_effortSpinBox{nullptr};
   QLabel *m_measuredLabel{nullptr};
   QLabel *m_measuredPositionValue{nullptr};
+  QLabel *m_gripDetectedValue{nullptr};
   QLabel *m_measuredEffortCaption{nullptr};
   QLabel *m_measuredEffortValue{nullptr};
   QLabel *m_measuredEffortUnit{nullptr};

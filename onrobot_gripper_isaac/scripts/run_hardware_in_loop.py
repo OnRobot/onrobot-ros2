@@ -25,6 +25,8 @@ from isaac_model_contract import default_asset
 from isaac_model_contract import driven_joint
 from isaac_model_contract import joint_limits
 from isaac_model_contract import load_contract
+from isaac_model_contract import hil_contract
+from isaac_model_contract import rg2ft_asset
 from isaac_model_contract import validate_composed_interface
 from isaac_model_contract import SUPPORTED_MODELS
 
@@ -38,6 +40,7 @@ from isaac_runtime_compat import stop
 from onrobot_gripper_msgs.msg import GripperState
 from onrobot_gripper_msgs.msg import RealtimeCommand
 from onrobot_gripper_msgs.msg import RealtimeState
+from rg2ft_sim_coordinates import Rg2FtCoordinates
 
 import rclpy
 from rclpy.action import ActionClient
@@ -51,20 +54,21 @@ from sensor_msgs.msg import JointState
 from std_srvs.srv import Trigger
 
 
-SUPPORTED_HIL_MODELS = ('2fg7', '2fg14', 'rg2', 'rg6')
-ISAAC_HIL_MODELS = SUPPORTED_MODELS
+SUPPORTED_HIL_MODELS = (*SUPPORTED_MODELS, 'rg2ft')
+ISAAC_HIL_MODELS = SUPPORTED_HIL_MODELS
 DEFAULT_PHYSICAL_JOINTS = {
     '2fg7': 'finger_stroke',
     '2fg14': 'finger_stroke',
     'rg2': 'finger_joint',
     'rg6': 'finger_joint',
+    'rg2ft': 'right_outer_proximal_finger_joint',
 }
-CONVENTIONAL_MINIMUM_EFFORT_N = {'2fg7': 20.0, '2fg14': 40.0}
-# Every supported model has bounded physical position, direction/reversal,
+CONVENTIONAL_MINIMUM_EFFORT_N = {'2fg7': 20.0, '2fg14': 40.0, 'rg2ft': 3.0}
+# The following models have bounded physical position, direction/reversal,
 # watchdog, Stop, and restoration evidence for its current host protocol.
 # This gate permits qualification motion; passing HIL evidence remains a
 # separate result that must not be inferred from membership here.
-REALTIME_POSITION_MOTION_QUALIFIED_MODELS = SUPPORTED_HIL_MODELS
+REALTIME_POSITION_MOTION_QUALIFIED_MODELS = ('2fg7', '2fg14', 'rg2', 'rg6')
 ROS_CALLBACK_DRAIN_LIMIT = 16
 REALTIME_COMMAND_REFRESH_PERIOD_S = 0.02
 REALTIME_POSITION_MAXIMUM_VELOCITY_M_S = 0.015
@@ -108,6 +112,8 @@ def _realtime_position_qualification_reason(model: str):
     """Return the evidence gate that applies to the selected model family."""
     if model in REALTIME_POSITION_MOTION_QUALIFIED_MODELS:
         return None
+    if model == 'rg2ft':
+        return 'RG2-FT HIL uses the conventional action only'
     if model.startswith('2fg'):
         return TWO_FG_REALTIME_POSITION_QUALIFICATION_REASON
     return RG_REALTIME_POSITION_QUALIFICATION_REASON
@@ -131,7 +137,26 @@ def _fq(namespace: str, name: str) -> str:
 
 def _value(array, row: int, column: int) -> float:
     values = array.numpy() if hasattr(array, 'numpy') else array
-    return float(values[row, column])
+    value = float(values[row, column])
+    if not math.isfinite(value):
+        raise RuntimeError('Isaac returned a nonfinite joint position')
+    return value
+
+
+def _step_shadow(manager, app, *, physics_dt=None, update_fabric=False):
+    """A readback without physics would only verify the position setter."""
+    before = manager.get_simulation_time()
+    if physics_dt is None:
+        manager.step()
+    else:
+        manager.step(update_fabric=update_fabric)
+    app.update()
+    elapsed = manager.get_simulation_time() - before
+    if not elapsed > 0.:
+        raise RuntimeError('Isaac physics did not advance during the HIL update')
+    if physics_dt is not None and not math.isclose(elapsed, physics_dt, abs_tol=1e-5):
+        raise RuntimeError(
+            f'Expected one physics step ({physics_dt} s) per shadow update, got {elapsed} s')
 
 
 def _shadow_dof_positions(contract: dict, dof_names: list[str],
@@ -152,6 +177,11 @@ def _shadow_dof_positions(contract: dict, dof_names: list[str],
                 f'contract mimic DOF missing from runtime articulation: '
                 f'{name}')
         index = dof_names.index(name)
+        if 'offset_deg' in mimic:
+            # RG2-FT covers have a nonzero phase even at the open endpoint.
+            mirrored[index] = (-float(mimic['gearing']) * position
+                               - math.radians(mimic['offset_deg']))
+            continue
         # PhysX mimic gearing appears in the constraint equation; the
         # follower displacement therefore has the opposite sign.
         mirrored[index] = (
@@ -303,6 +333,8 @@ def _acceptance_limits(args) -> dict:
         })
         if args.hardware_control == 'conventional':
             limits['maximum_conventional_effort_n'] = args.effort
+            if args.model == 'rg2ft':
+                limits['action_goal_tolerance_m'] = _goal_tolerance(args.model)
     if args.verify_conventional_cancel:
         limits['minimum_motion_before_cancel_m'] = args.cancel_after_motion
     if args.verify_conventional_preemption:
@@ -356,6 +388,7 @@ class HardwareObservation:
         self.previous_timing_state_received_at = 0.0
         self.model_mismatch = None
         self.active_goal = None
+        self.pending_goal = None
         self.realtime_state = None
         self.realtime_state_received_at = 0.0
         self.limit_keys = []
@@ -514,8 +547,25 @@ class HardwareObservation:
         self.action.destroy()
         self.node.destroy_node()
 
-    def send_goal(self, position: float, effort: float, pump, timeout: float):
+    def send_goal(self, position: float, effort: float, pump, timeout: float, *,
+                  returning: bool = False):
         """Send a goal and require fresh typed state at the reached target."""
+        ft = self.expected_model == 'rg2ft'
+        if ft:
+            pump()
+            _check_rg2ft_target(self, position, returning=returning)
+            initial = self.state.task_aperture
+            initial_joint = self.joint_position
+
+            def monitor(step=pump):
+                step()
+                if self.state.grip_detected:
+                    raise RuntimeError('Unexpected contact during unloaded RG2-FT motion')
+                if not (min(initial, position) - .003 <= self.state.task_aperture
+                        <= max(initial, position) + .003):
+                    raise RuntimeError('RG2-FT left the requested travel and goal tolerance')
+
+            pump = monitor
         state_received_before_goal = self.state_received_at
         goal_handle, result_future = self._start_goal(
             position, effort, pump, timeout)
@@ -532,13 +582,27 @@ class HardwareObservation:
         if not wrapped.result.reached_goal or wrapped.result.stalled:
             raise RuntimeError(
                 'action did not report an unobstructed reached goal')
+        if ft:
+            completed_sequence = self.state.sample_sequence
+            completed_joint_samples = self.joint_samples
         while time.monotonic() < deadline:
             state = self.state
             if (state is not None and
                     self.state_received_at > state_received_before_goal and
                     state.task_aperture_valid and
                     math.isfinite(state.task_aperture) and
-                    abs(float(state.task_aperture) - position) <= 0.0015):
+                    abs(float(state.task_aperture) - position) <= _goal_tolerance(self.expected_model)):
+                if ft and (state.sample_sequence <= completed_sequence or state.busy or
+                           self.joint_samples <= completed_joint_samples or
+                           abs(self.joint_position - state.physical_position) > .002 or
+                           (position - initial) * (state.task_aperture - initial) <= 0):
+                    pump()
+                    continue
+                if ft:
+                    predicted = (Rg2FtCoordinates.angle(state.task_aperture)
+                                 - Rg2FtCoordinates.angle(initial))
+                    if abs(self.joint_position - initial_joint - predicted) > .002:
+                        raise RuntimeError('RG2-FT measured travel does not match the CAD joint')
                 return wrapped.result
             pump()
         raise RuntimeError(
@@ -560,11 +624,14 @@ class HardwareObservation:
         goal.command.position = [position]
         goal.command.effort = [effort]
         future = self.action.send_goal_async(goal)
+        # A feedback check can fail while ROS is accepting this request.
+        self.pending_goal = future
         while not future.done() and time.monotonic() < deadline:
             pump()
         if not future.done() or future.result() is None:
             raise RuntimeError('action goal request timed out')
         self.active_goal = future.result()
+        self.pending_goal = None
         if not self.active_goal.accepted:
             self.active_goal = None
             raise RuntimeError('action goal was rejected')
@@ -665,12 +732,23 @@ class HardwareObservation:
 
     def cancel_active_goal(self, pump, timeout: float = 3.0):
         """Cancel an action so the controller performs its Stop path."""
+        deadline = time.monotonic() + timeout
+        if self.pending_goal is not None:
+            while not self.pending_goal.done() and time.monotonic() < deadline:
+                pump()
+            if not self.pending_goal.done() or self.pending_goal.result() is None:
+                raise RuntimeError('Action acceptance unknown, verify hardware standstill')
+            handle = self.pending_goal.result()
+            self.pending_goal = None
+            if handle.accepted:
+                self.active_goal = handle
         if self.active_goal is None:
             return
         future = self.active_goal.cancel_goal_async()
-        deadline = time.monotonic() + timeout
         while not future.done() and time.monotonic() < deadline:
             pump()
+        if not future.done() or not future.result() or not future.result().goals_canceling:
+            raise RuntimeError('Action cancellation unconfirmed, verify hardware standstill')
         self.active_goal = None
 
     def preempt_goal_after_motion(
@@ -999,6 +1077,8 @@ def _task_to_physical_position(model: str, task_position: float,
                                task_limits: tuple[float, float],
                                physical_limits: tuple[float, float]) -> float:
     """Map semantic aperture to the model contract's physical coordinate."""
+    if model == 'rg2ft':
+        return Rg2FtCoordinates.angle(task_position)
     task_lower, task_upper = task_limits
     physical_lower, physical_upper = physical_limits
     ratio = min(1.0, max(
@@ -1131,8 +1211,56 @@ def _validate_shadow_fidelity(shadow_error: float, mimic_error: float,
             f'error {mimic_error:.6f} exceeds {tolerance:.6f}')
 
 
+def _goal_tolerance(model):
+    return .003 if model == 'rg2ft' else .0015
+
+
+def _check_rg2ft_target(observation, position, *, returning=False):
+    _validate_rg2ft_feedback(observation)
+    state = observation.state
+    lower, upper = observation.task_limits
+    # The return may start up to one action tolerance past the outward goal.
+    max_leg = .010 + (_goal_tolerance('rg2ft') if returning else .0002)
+    if (state.busy or state.grip_detected or
+            not 0 <= lower <= position <= upper <= .100 or
+            not lower <= state.task_aperture <= upper or
+            not .003 < abs(position - state.task_aperture) <= max_leg + 1e-9 or
+            not math.isfinite(observation.joint_position) or
+            abs(state.physical_position - observation.joint_position) > .002):
+        raise RuntimeError('RG2-FT requires an idle unloaded start, matching joint and bounded target')
+
+
+def _validate_rg2ft_feedback(observation, *, read_only=False):
+    """Check the aperture and CAD coordinate from the same physical sample."""
+    state = observation.state
+    if (state.model != 'rg2ft' or
+            state.mapping_source != GripperState.MAPPING_SOURCE_DEVICE_MEASURED or
+            not state.sample_sequence or state.fault_source != GripperState.FAULT_SOURCE_NONE or
+            state.task_resource != observation.task_joint or
+            state.physical_joint_name != observation.physical_joint):
+        raise RuntimeError('RG2-FT requires identified, device-measured feedback')
+    if (not state.safety_status_valid or state.safety_1_pushed or state.safety_2_pushed or
+            state.safety_1_triggered or state.safety_2_triggered or state.safety_dc_error):
+        raise RuntimeError('RG2-FT safety indication is active or unavailable')
+    width = state.task_aperture
+    limit = Rg2FtCoordinates.maximum_native_width_m
+    # The measured opening can exceed the command limit. Bound the CAD pose
+    # like the hardware adapter, never the reading. The upper geometric bound
+    # follows from width = 0.110 * sin(mechanism_angle) - 0.005 (metres).
+    maximum = .110 - .005 if read_only else limit
+    sample = (f'sample_sequence={state.sample_sequence}, aperture_m={width}, '
+              f'physical_rad={state.physical_position}')
+    if (not state.task_aperture_valid or not state.physical_position_valid or
+            not math.isfinite(state.physical_position) or not 0 <= width <= maximum):
+        raise RuntimeError(f'RG2-FT invalid aperture or CAD joint: {sample}')
+    expected = Rg2FtCoordinates.angle(min(width, limit))
+    if abs(state.physical_position - expected) > .002:
+        raise RuntimeError(
+            f'RG2-FT aperture and CAD joint disagree: {sample}, expected_rad={expected}')
+
+
 def _validate_hardware_liveness(observation: HardwareObservation,
-                                maximum_age: float) -> None:
+                                maximum_age: float, *, read_only=False) -> None:
     """Require fresh, connected joint and typed state after readiness."""
     now = time.monotonic()
     if observation.model_mismatch is not None:
@@ -1163,6 +1291,8 @@ def _validate_hardware_liveness(observation: HardwareObservation,
         raise RuntimeError('typed task aperture became invalid')
     if observation.state.mapping_validity != GripperState.MAPPING_VALID:
         raise RuntimeError('task-to-mechanism mapping became invalid')
+    if observation.expected_model == 'rg2ft':
+        _validate_rg2ft_feedback(observation, read_only=read_only)
     if observation.state.connection_state not in (
             GripperState.CONNECTION_IDLE,
             GripperState.CONNECTION_ACTIVE):
@@ -1217,8 +1347,8 @@ def _hardware_health_delta(initial: dict, final: dict) -> dict:
 
 
 def _validate_hardware_health_delta(
-        delta: dict, require_progress: bool = False) -> None:
-    """Reject an ordinary qualification run with adverse device events."""
+        delta: dict, require_progress: bool = False, *, report: dict | None = None) -> None:
+    """Keep command qualification strict, including Stop-only checks."""
     resets = {
         key: value for key, value in delta.items() if value < 0
     }
@@ -1234,6 +1364,15 @@ def _validate_hardware_health_delta(
             'watchdog_stops', 'reconnects')
         if delta[key] != 0
     }
+    if (report is not None and
+            report['acceptance_limits']['missed_deadlines_policy'] == 'warn' and
+            'missed_deadlines' in adverse):
+        missed = adverse.pop('missed_deadlines')
+        warning = (
+            f'Missed hardware polling deadlines: {missed}. '
+            'This read-only check does not verify timing.')
+        report.setdefault('warnings', []).append(warning)
+        print(f'WARNING: {warning}', file=sys.stderr, flush=True)
     if adverse:
         details = ', '.join(
             f'{key}={value}' for key, value in adverse.items())
@@ -1375,7 +1514,8 @@ def _run_ros_qualification(args, report) -> int:
                 'live gripper joint, typed state, task limits, and selected '
                 'controller path were not available')
 
-        _validate_hardware_liveness(observation, args.state_timeout)
+        _validate_hardware_liveness(
+            observation, args.state_timeout, read_only=args.ros_preflight_only)
         _validate_controller_liveness(
             observation, args.hardware_control, args.state_timeout)
 
@@ -1490,7 +1630,7 @@ def _run_ros_qualification(args, report) -> int:
             observation.send_goal(
                 target, args.effort, pump, args.motion_timeout)
             completed_position = float(observation.state.task_aperture)
-            if abs(completed_position - target) > 0.0015:
+            if abs(completed_position - target) > _goal_tolerance(args.model):
                 raise RuntimeError(
                     f'conventional action reached {completed_position}, '
                     f'expected {target}')
@@ -1504,9 +1644,9 @@ def _run_ros_qualification(args, report) -> int:
             })
             restore_started = time.monotonic()
             observation.send_goal(
-                restore_task, args.effort, pump, args.motion_timeout)
+                restore_task, args.effort, pump, args.motion_timeout, returning=True)
             restored_position = float(observation.state.task_aperture)
-            if abs(restored_position - restore_task) > 0.0015:
+            if abs(restored_position - restore_task) > _goal_tolerance(args.model):
                 raise RuntimeError(
                     f'hardware restored to {restored_position}, expected '
                     f'{restore_task}')
@@ -1624,14 +1764,14 @@ def _run_ros_qualification(args, report) -> int:
         while time.monotonic() - stability_started < args.duration:
             rclpy.spin_once(observation.node, timeout_sec=0.02)
             _validate_hardware_liveness(
-                observation, args.state_timeout)
+                observation, args.state_timeout, read_only=args.ros_preflight_only)
             _validate_controller_liveness(
                 observation, args.hardware_control, args.state_timeout)
         final_hardware_health = _hardware_health(observation.state)
         hardware_health_delta = _hardware_health_delta(
             initial_hardware_health, final_hardware_health)
         _validate_hardware_health_delta(
-            hardware_health_delta,
+            hardware_health_delta, report=report,
             require_progress=(
                 args.verify_realtime_position or args.duration > 0.0))
         report['final_hardware_health'] = final_hardware_health
@@ -1646,6 +1786,9 @@ def _run_ros_qualification(args, report) -> int:
         report['status'] = 'passed'
         return 0
     except KeyboardInterrupt:
+        if motion_started:
+            report['error'] = 'KeyboardInterrupt: interrupted hardware qualification'
+            return 1
         report['status'] = 'stopped'
         return 0
     except Exception as error:
@@ -1653,7 +1796,15 @@ def _run_ros_qualification(args, report) -> int:
         report['traceback'] = traceback.format_exc().splitlines()
         return 1
     finally:
-        if (motion_started and not restored and observation is not None and
+        if (args.model == 'rg2ft' and motion_started and not restored
+                and observation is not None):
+            # A failed check is not permission to move back to the start.
+            try:
+                observation.cancel_active_goal(
+                    lambda: rclpy.spin_once(observation.node, timeout_sec=0.02))
+            except Exception as error:
+                report['cleanup_error'] = str(error)
+        elif (motion_started and not restored and observation is not None and
                 math.isfinite(restore_task) and
                 observation.model_mismatch is None and
                 time.monotonic() - observation.joint_received_at <=
@@ -1794,7 +1945,7 @@ def main() -> int:
     parser.add_argument(
         '--effort', type=float,
         help=('conventional action effort in newtons (max 40; defaults: '
-              '2FG7 20, 2FG14 40, RG2/RG6 10)'))
+              '2FG7 20, 2FG14 40, RG2/RG6 10, RG2-FT 3)'))
     parser.add_argument(
         '--motion-timeout', type=float, default=20.0,
         help='timeout per motion or restoration in seconds')
@@ -1807,6 +1958,16 @@ def main() -> int:
     args, _ = parser.parse_known_args()
     if args.effort is None:
         args.effort = CONVENTIONAL_MINIMUM_EFFORT_N.get(args.model, 10.0)
+    if args.model == 'rg2ft':
+        if (args.hardware_control != 'conventional' or args.verify_realtime_position
+                or args.verify_realtime_stop or args.verify_conventional_cancel
+                or args.verify_conventional_preemption):
+            parser.error('RG2-FT HIL supports shadow and conventional completion only')
+        if args.state_timeout > .5:
+            parser.error('RG2-FT HIL requires a state timeout of at most 0.5 s')
+        if ((args.enable_hardware_motion or args.verify_conventional_completion)
+                and not (0.007 <= args.travel <= 0.010 and args.effort == 3.0)):
+            parser.error('Unloaded RG2-FT HIL requires 0.007 to 0.010 m and 3 N')
 
     if args.enable_hardware_motion and args.confirm_model != args.model:
         parser.error(
@@ -1891,7 +2052,11 @@ def main() -> int:
             args.hardware_control != 'conventional'):
         parser.error(
             '--hardware-control requires hardware motion or ROS preflight')
-    if (args.physics_dt <= 0.0 or args.state_timeout <= 0.0 or
+    if (not all(math.isfinite(x) for x in (
+            args.physics_dt, args.state_timeout, args.shadow_tolerance,
+            args.startup_timeout, args.duration, args.travel, args.motion_timeout,
+            args.stop_timeout, args.cancel_after_motion)) or
+            args.physics_dt <= 0.0 or args.state_timeout <= 0.0 or
             args.shadow_tolerance <= 0.0 or
             args.startup_timeout <= 0.0 or args.duration < 0.0 or
             args.travel <= 0.0 or args.travel > 0.020 or
@@ -1920,7 +2085,7 @@ def main() -> int:
             parser.error(
                 f'Isaac shadow/motion is not available for {args.model}; '
                 'use a ROS-only qualification mode')
-        contract = load_contract(args.model)
+        contract = hil_contract(args.model)
         root_path = articulation_path(contract)
         joint_name = driven_joint(contract)
         if args.physical_joint is None:
@@ -1977,9 +2142,12 @@ def main() -> int:
         'status': 'failed',
         'tests': [],
     }
+    report['acceptance_limits']['missed_deadlines_policy'] = (
+        'warn' if report['command_authority'] in ('none-preflight', 'none-read-only')
+        else 'fail')
     if args.model in ISAAC_HIL_MODELS:
         coordinate_dimension, coordinate_unit = coordinate_metadata(
-            load_contract(args.model))
+            hil_contract(args.model))
         report['physical_coordinate'] = {
             'joint': args.physical_joint,
             'dimension': coordinate_dimension,
@@ -1991,7 +2159,12 @@ def main() -> int:
             args.verify_realtime_position):
         return _run_ros_qualification(args, report)
 
-    if args.asset is None:
+    if args.model == 'rg2ft':
+        canonical = rg2ft_asset()
+        if args.asset is not None and args.asset.resolve() != canonical.resolve():
+            parser.error('RG2-FT HIL uses the verified repository asset; omit --asset')
+        args.asset = canonical
+    elif args.asset is None:
         args.asset = default_asset(args.model)
     report['asset'] = str(args.asset.resolve())
     report['physics_backend'] = 'physx'
@@ -2055,6 +2228,15 @@ def main() -> int:
         for _ in range(4):
             SimulationManager.step()
             app.update()
+        shadow_step = {}
+        if args.model == 'rg2ft':
+            # Keep Kit rendering from integrating extra steps between the
+            # measured pose and its PhysX readback. Refresh Fabric explicitly.
+            import omni.timeline
+            omni.timeline.get_timeline_interface().pause()
+            app.update()
+            shadow_step = dict(physics_dt=args.physics_dt,
+                               update_fabric=SimulationManager.is_fabric_enabled())
         articulation = Articulation(root_path)
         if joint_name not in articulation.dof_names:
             raise RuntimeError(
@@ -2109,23 +2291,33 @@ def main() -> int:
                 _mirror_measured_position(
                     articulation, driven_index, mirrored)
                 last_mirrored_sample = observation.joint_samples
-            SimulationManager.step()
-            app.update()
+            _step_shadow(SimulationManager, app, **shadow_step)
             if mirrored is not None:
                 # Measure after PhysX advances: reading immediately after the
                 # setter would only prove that teleportation accepted values,
                 # not that the rendered linkage remained coherent.
                 positions = articulation.get_dof_positions()
-                simulated = _value(positions, 0, driven_index)
-                maximum_shadow_error = max(
-                    maximum_shadow_error,
-                    abs(simulated - target))
                 for index, expected in mirrored.items():
-                    if index == driven_index:
+                    actual = _value(positions, 0, index)
+                    error = abs(actual - expected)
+                    leader = index == driven_index
+                    if error <= (maximum_shadow_error if leader else maximum_mimic_error):
                         continue
-                    follower = _value(positions, 0, index)
-                    maximum_mimic_error = max(
-                        maximum_mimic_error, abs(follower - expected))
+                    if leader:
+                        maximum_shadow_error = error
+                    else:
+                        maximum_mimic_error = error
+                    if readiness_established and args.model == 'rg2ft':
+                        # The typed aperture may come from a different ROS
+                        # sample. Record the joint that actually drove this step.
+                        report['peak_shadow_error' if leader else 'peak_mimic_error'] = {
+                            'joint_state_sample': last_mirrored_sample,
+                            'leader_rad': target,
+                            'joint': dof_names[index],
+                            'expected_rad': expected,
+                            'actual_rad': actual,
+                            'error_rad': error,
+                        }
             # Isaac may briefly monopolize the CPU during rendering or shader
             # work.  Consume the newest queued hardware samples before using
             # local receipt time as a communication-health signal.
@@ -2136,8 +2328,13 @@ def main() -> int:
                     f'{observation.model_mismatch}, expected {args.model}')
             if readiness_established:
                 _validate_hardware_liveness(
-                    observation, args.state_timeout)
+                    observation, args.state_timeout, read_only=not args.enable_hardware_motion)
                 if args.enable_hardware_motion:
+                    if args.model == 'rg2ft':
+                        if not app.is_running():
+                            raise RuntimeError('Isaac closed during RG2-FT qualification')
+                        _validate_shadow_fidelity(
+                            maximum_shadow_error, maximum_mimic_error, args.shadow_tolerance)
                     _validate_controller_liveness(
                         observation, args.hardware_control,
                         args.state_timeout)
@@ -2162,7 +2359,8 @@ def main() -> int:
                 f'live {args.model} joint, typed state, and task limits were '
                 'not available for the selected mode')
 
-        _validate_hardware_liveness(observation, args.state_timeout)
+        _validate_hardware_liveness(
+            observation, args.state_timeout, read_only=not args.enable_hardware_motion)
         if args.enable_hardware_motion:
             _validate_controller_liveness(
                 observation, args.hardware_control, args.state_timeout)
@@ -2196,13 +2394,21 @@ def main() -> int:
         print(json.dumps(ready, indent=2, sort_keys=True), flush=True)
 
         if args.enable_hardware_motion:
-            def command_target(target):
+            def command_target(target, *, returning=False):
                 if args.hardware_control == 'realtime-position':
                     observation.send_realtime_position(
                         target, pump, args.motion_timeout)
                 else:
                     observation.send_goal(
-                        target, args.effort, pump, args.motion_timeout)
+                        target, args.effort, pump, args.motion_timeout, returning=returning)
+                    if args.model == 'rg2ft':
+                        # The last callbacks in pump() run after physics. Step
+                        # again to verify the confirmed pose in Isaac itself.
+                        confirmed_sample = observation.joint_samples
+                        pump()
+                        if (last_mirrored_sample < confirmed_sample or
+                                observation.state.busy or observation.state.grip_detected):
+                            raise RuntimeError('RG2-FT shadow did not settle at the measured endpoint')
 
             target = _excursion_target(
                 restore_task, live_task_lower, live_task_upper, args.travel)
@@ -2210,7 +2416,7 @@ def main() -> int:
             command_target(target)
             moved_task = float(observation.state.task_aperture)
             moved_physical = observation.joint_position
-            if abs(moved_task - target) > 0.0015:
+            if abs(moved_task - target) > _goal_tolerance(args.model):
                 raise RuntimeError(
                     f'hardware reached {moved_task}, expected {target}')
             report['tests'].append({
@@ -2244,9 +2450,9 @@ def main() -> int:
                 'expected_physical_delta': expected_physical_delta,
                 'delta_error': mechanism_delta_error,
             })
-            command_target(restore_task)
+            command_target(restore_task, returning=True)
             restored_task = float(observation.state.task_aperture)
-            if abs(restored_task - restore_task) > 0.0015:
+            if abs(restored_task - restore_task) > _goal_tolerance(args.model):
                 raise RuntimeError(
                     f'hardware restored to {restored_task}, expected valid '
                     f'aperture {restore_task}')
@@ -2265,6 +2471,8 @@ def main() -> int:
                     args.duration == 0.0 or
                     time.monotonic() - started < args.duration):
                 pump()
+            if time.monotonic() - started < args.duration:
+                raise RuntimeError('Isaac closed before the requested shadow duration')
             report['tests'].append({
                 'name': 'measured_state_shadow',
                 'status': 'passed',
@@ -2290,7 +2498,7 @@ def main() -> int:
         report['hardware_health_delta'] = hardware_health_delta
         report['timing_observation'] = observation.timing_metrics()
         _validate_hardware_health_delta(
-            hardware_health_delta,
+            hardware_health_delta, report=report,
             require_progress=(
                 args.enable_hardware_motion or args.duration > 0.0))
         report['tests'].append({
@@ -2322,9 +2530,9 @@ def main() -> int:
                     observation.cancel_active_goal(
                         lambda: rclpy.spin_once(
                             observation.node, timeout_sec=0.02))
-            except Exception:
-                pass
-        if (args.enable_hardware_motion and motion_started and
+            except Exception as error:
+                report['cleanup_error'] = str(error)
+        if (args.model != 'rg2ft' and args.enable_hardware_motion and motion_started and
                 not restored_in_main and observation is not None and
                 pump_callback is not None and math.isfinite(restore_task) and
                 observation.model_mismatch is None and

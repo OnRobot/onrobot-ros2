@@ -2,6 +2,7 @@
 """Validate a checked-in gripper USD against its ROS coordinate contract."""
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import math
@@ -88,6 +89,36 @@ def _number(text: str, attribute: str) -> float:
     return float(match.group(1))
 
 
+def _number_from_layers(attribute: str, *layers: str) -> float:
+    """Read the first authored value, in known strongest-to-weakest order."""
+    for layer in layers:
+        match = re.search(
+            rf'\b{re.escape(attribute)}\s*=[ \t]*([^\r\n#]*)', layer)
+        if match is None:
+            continue
+        value = match[1].strip()
+        if not re.fullmatch(
+                r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?', value):
+            raise AssertionError(f'invalid numeric USD attribute: {attribute}')
+        result = float(value)
+        if not math.isfinite(result):
+            raise AssertionError(f'invalid numeric USD attribute: {attribute}')
+        return result
+    raise AssertionError(f'missing numeric USD attribute: {attribute}')
+
+
+def _has_applied_schemas(header: str, *required: str) -> bool:
+    """Accept the canonical positive schema list, not a deletion or reorder."""
+    lists = re.findall(
+        r'(?m)^\s*(?:(prepend|append|delete|reorder)\s+)?'
+        r'apiSchemas\s*=\s*\[([^\]]*)\]',
+        header)
+    if len(lists) != 1 or lists[0][0] not in ('', 'prepend', 'append'):
+        return False
+    schemas = re.findall(r'"([^"\r\n]+)"', lists[0][1])
+    return all(schema in schemas for schema in required)
+
+
 def _vector3(text: str, attribute: str) -> tuple[float, float, float]:
     number = r'([-+0-9.eE]+)'
     match = re.search(
@@ -99,7 +130,10 @@ def _vector3(text: str, attribute: str) -> tuple[float, float, float]:
 
 
 def _assert_close(actual: float, expected: float, label: str) -> None:
-    if not (math.isfinite(actual) and math.isfinite(expected)) or abs(actual - expected) > 1e-9:
+    # USD float attributes can be serialized with fewer digits than a JSON
+    # double. Allow float precision, without hiding changes to the setting.
+    if not (math.isfinite(actual) and math.isfinite(expected)) or not math.isclose(
+            actual, expected, rel_tol=1e-7, abs_tol=1e-9):
         raise AssertionError(f'{label}: expected {expected}, got {actual}')
 
 
@@ -158,18 +192,292 @@ def _validate_reference_finger_collisions(
         link = _joint_block(
             base, f'def Xform "{side}_fingertip_link"')
         for shape_name in ('upper_contact', 'lower_finger'):
+            header = _declaration_header(
+                link, f'def Cube "{shape_name}"')
             shape = _joint_block(link, f'def Cube "{shape_name}"')
             expected = collision_model[shape_name]
-            if ('token purpose = "guide"' not in shape or
+            if (not _has_applied_schemas(header, 'PhysicsCollisionAPI') or
+                    'token purpose = "guide"' not in shape or
                     _number(shape, 'physics:collisionEnabled') != 1.0):
                 raise AssertionError(
                     f'{side} {shape_name} is not an enabled hidden collider')
+            _assert_close(_number_from_layers('size', shape), 1.0,
+                          f'{side} {shape_name} unit Cube size')
+            if not re.search(
+                    r'\bxformOpOrder\s*=\s*\[\s*"xformOp:translate"\s*,\s*'
+                    r'"xformOp:scale"\s*\]', shape):
+                raise AssertionError(
+                    f'{side} {shape_name} transform order differs')
             _assert_vector_close(
                 _vector3(shape, 'xformOp:translate'),
                 expected['center_m'], f'{side} {shape_name} center')
             _assert_vector_close(
                 _vector3(shape, 'xformOp:scale'),
                 expected['size_m'], f'{side} {shape_name} size')
+
+
+def _validate_2fg_collision_meshes(
+        model: str, instances: str, split_qc: bool) -> None:
+    """Check only the known mesh collision prims in each 2FG asset."""
+    collision_meshes = {
+        '2fg7': (
+            ('geo_39_1_1', 'geo_39_1_1', 'convexDecomposition'),
+            ('finger_base_link', 'finger_base_link', 'convexDecomposition'),
+            ('finger_base_link_1', 'finger_base_link', 'convexDecomposition'),
+            ('geo_1_1_1', 'geo_1_1_1', 'convexDecomposition'),
+        ),
+        '2fg14': (
+            ('base_link_1', 'base_link_1', 'convexDecomposition'),
+            ('fingertip_link_1', 'fingertip_link_1', 'convexDecomposition'),
+            ('finger_base_link_1', 'finger_base_link',
+             ('convexDecomposition', 'convexHull')),
+        ),
+    }
+    expected = collision_meshes.get(model)
+    if expected is None:
+        raise AssertionError(f'no 2FG collision contract for {model}')
+    if split_qc:
+        expected = (
+            (*expected, ('robot_side_qc', 'geo_39_1_1', 'convexDecomposition'))
+            if model == '2fg7' else expected[1:])
+    if instances.count('PhysicsMeshCollisionAPI') != len(expected):
+        raise AssertionError(f'{model} instance collision mesh set changed')
+
+    for instance, child, approximations in expected:
+        instance_block = _joint_block(instances, f'def Xform "{instance}"')
+        header = _declaration_header(instance_block, f'over "{child}"')
+        collision = _joint_block(instance_block, f'over "{child}"')
+        if not _has_applied_schemas(
+                header, 'PhysicsCollisionAPI', 'PhysicsMeshCollisionAPI'):
+            raise AssertionError(
+                f'{model} {instance}/{child} is missing mesh collision API')
+        allowed = ((approximations,) if isinstance(approximations, str)
+                   else approximations)
+        authored = re.findall(
+            r'token physics:approximation\s*=\s*"([^"]+)"', collision)
+        if len(authored) != 1 or authored[0] not in allowed:
+            raise AssertionError(
+                f'{model} {instance}/{child} collision must use '
+                f'{" or ".join(allowed)}')
+        if model == '2fg14' and 'token purpose = "guide"' not in collision:
+            raise AssertionError(
+                f'{model} {instance}/{child} collision must use guide purpose')
+
+
+def _validate_2fg_split_collisions(
+        entry_path: Path, contract: dict, description_root: Path,
+        model_root: Path | None = None) -> None:
+    """Check the effective collision inventory in both Quick Changer selections."""
+    try:
+        from pxr import Gf, Tf, Usd, UsdGeom
+    except ImportError as error:
+        raise AssertionError(
+            'explicit 2FG Quick Changer reference validation requires OpenUSD') from error
+
+    model = contract['model']
+    if model_root is None:
+        model_root = _share_path(f'onrobot_{model}', description_root.parent / f'onrobot_{model}')
+    mounting = yaml.safe_load(
+        (description_root / 'config/quick_changer.yaml').read_text(encoding='utf-8'))
+    groups = {'BaseCollisions': mounting[model]['base_collision_meshes']}
+    removable_group = 'robot_side_qc/Collisions'
+    if model == '2fg7':
+        groups['tool_side_qc_housing/Collisions'] = mounting['tool_housing_collisions']
+    else:
+        groups[removable_group] = mounting[model]['receiver_collision_meshes']
+    if not all(groups.values()):
+        raise AssertionError(f'{model} Quick Changer collision inventory is empty')
+    for group, files in groups.items():
+        if (not isinstance(files, list)
+                or any(not isinstance(name, str) or Path(name).name != name
+                       or Path(name).suffix != '.stl' for name in files)
+                or len(set(files)) != len(files)):
+            raise AssertionError(f'{model} {group} collision filenames must be unique STL basenames')
+        if group == 'tool_side_qc_housing/Collisions':
+            directory = description_root / 'meshes/quick_changer/collision'
+        else:
+            directory = model_root / 'meshes' / (
+                'receiver_collisions' if group == removable_group else 'base_collisions')
+        if not directory.is_dir() or set(files) != {path.name for path in directory.glob('*.stl')}:
+            raise AssertionError(f'{model} {group} collision list differs from the ROS mesh directory')
+    try:
+        stage = Usd.Stage.Open(str(entry_path))
+    except Tf.ErrorException as error:
+        raise AssertionError(f'{model} could not compose collision geometry: {error}') from error
+    root = stage.GetDefaultPrim()
+    if not root:
+        raise AssertionError(f'{model} collision stage has no default prim')
+    qc = root.GetVariantSet('RobotSideQC')
+    if qc.GetVariantSelection() != 'normal' or 'tool_only' not in qc.GetVariantNames():
+        raise AssertionError(f'{model} requires normal and tool_only Quick Changer selections')
+    stage.SetEditTarget(stage.GetSessionLayer())
+
+    geometry = root.GetPath().AppendChild('Geometry')
+    base = geometry.AppendChild('base_link')
+    mesh_schemas = {'PhysicsCollisionAPI', 'PhysicsMeshCollisionAPI'}
+    newton_schemas = {'NewtonCollisionAPI', 'NewtonMeshCollisionAPI'}
+    collision_schemas = mesh_schemas | newton_schemas
+    expected = set()
+    checked_transforms = set()
+    xform_cache = UsdGeom.XformCache()
+
+    def mesh_topology(prim):
+        """Check arrays used by explicit hulls and the decomposed receiver."""
+        mesh = UsdGeom.Mesh(prim)
+        attributes = (mesh.GetPointsAttr(), mesh.GetFaceVertexCountsAttr(),
+                      mesh.GetFaceVertexIndicesAttr())
+        if any(attribute.GetNumTimeSamples() for attribute in attributes):
+            raise AssertionError(f'{prim.GetPath()} collision geometry must be static')
+        points, counts, indices = (attribute.Get() for attribute in attributes)
+        if points is None or counts is None or indices is None or not counts or not indices:
+            raise AssertionError(f'{prim.GetPath()} has missing collision topology')
+        valid, reason = UsdGeom.Mesh.ValidateTopology(indices, counts, len(points))
+        if (not valid or len(points) < 4 or any(count < 3 for count in counts)
+                or any(not math.isfinite(value) for point in points for value in point)):
+            raise AssertionError(f'{prim.GetPath()} has invalid collision topology or points: {reason}')
+        return points, counts, indices
+
+    def solid_mesh(prim):
+        """Reject broken exported hulls before a physics engine tries to cook them."""
+        points, counts, indices = mesh_topology(prim)
+        if (len(counts) < 4 or any(count != 3 for count in counts)
+                or set(indices) != set(range(len(points)))):
+            raise AssertionError(f'{prim.GetPath()} has invalid collision topology or points')
+        edges = Counter()
+        for offset in range(0, len(indices), 3):
+            a, b, c = indices[offset:offset + 3]
+            if len({a, b, c}) != 3:
+                raise AssertionError(f'{prim.GetPath()} has a degenerate collision face')
+            ab = Gf.Vec3d(points[b]) - Gf.Vec3d(points[a])
+            ac = Gf.Vec3d(points[c]) - Gf.Vec3d(points[a])
+            if Gf.Cross(ab, ac).GetLength() == 0.0:
+                raise AssertionError(f'{prim.GetPath()} has a degenerate collision face')
+            edges.update(((a, b), (b, c), (c, a)))
+        if any(count != 1 or edges[(b, a)] != 1 for (a, b), count in edges.items()):
+            raise AssertionError(f'{prim.GetPath()} collision mesh is not a closed surface')
+        vectors = [Gf.Vec3d(point) - Gf.Vec3d(points[0]) for point in points]
+        longest = max(vectors, key=lambda vector: Gf.Dot(vector, vector))
+        normal = max((Gf.Cross(longest, vector) for vector in vectors),
+                     key=lambda vector: Gf.Dot(vector, vector))
+        if max(abs(Gf.Dot(normal, vector)) for vector in vectors) <= (
+                1e-12 * longest.GetLength() ** 3):
+            raise AssertionError(f'{prim.GetPath()} collision points do not enclose a solid')
+        ancestor = prim
+        while not ancestor.IsPseudoRoot() and ancestor.GetPath() not in checked_transforms:
+            if any(op.GetNumTimeSamples() for op in UsdGeom.Xformable(ancestor).GetOrderedXformOps()):
+                raise AssertionError(f'{prim.GetPath()} collision transforms must be static')
+            checked_transforms.add(ancestor.GetPath())
+            ancestor = ancestor.GetParent()
+        transform = xform_cache.GetLocalToWorldTransform(prim)
+        if (any(not math.isfinite(value) for row in transform for value in row)
+                or abs(transform.GetDeterminant()) < 1e-18):
+            raise AssertionError(f'{prim.GetPath()} has a singular or non-finite collision transform')
+
+    def collider(path, kind, enabled=True, purpose='guide', approximations=(),
+                 newton=False):
+        prim = stage.GetPrimAtPath(path)
+        if not prim or not prim.IsActive() or prim.GetTypeName() != kind:
+            raise AssertionError(f'{path} is missing or is not an active {kind} collider')
+        required = mesh_schemas if kind == 'Mesh' else {'PhysicsCollisionAPI'}
+        if newton:
+            required = required | newton_schemas
+        if not required.issubset(prim.GetPrimTypeInfo().GetAppliedAPISchemas()):
+            api = 'mesh collision API' if kind == 'Mesh' else 'collision API'
+            raise AssertionError(f'{path} is missing {api}')
+        flag = prim.GetAttribute('physics:collisionEnabled')
+        if flag.GetNumTimeSamples() or flag.Get() is not enabled:
+            raise AssertionError(f'{path} collision must be {"enabled" if enabled else "disabled"}')
+        if UsdGeom.Imageable(prim).ComputePurpose() != purpose:
+            raise AssertionError(f'{path} collision must use {purpose} purpose')
+        if approximations:
+            approximation = prim.GetAttribute('physics:approximation')
+            if approximation.GetNumTimeSamples() or approximation.Get() not in approximations:
+                raise AssertionError(f'{path} collision must use {" or ".join(approximations)}')
+        if kind == 'Mesh' and enabled:
+            mesh = UsdGeom.Mesh(prim)
+            if (len(mesh.GetPointsAttr().Get() or ()) < 4
+                    or not mesh.GetFaceVertexIndicesAttr().Get()):
+                raise AssertionError(f'{path} has no solid collision mesh')
+        expected.add(str(path))
+        return prim
+
+    for selection in ('normal', 'tool_only'):
+        expected.clear()
+        checked_transforms.clear()
+        xform_cache.Clear()
+        included = selection == 'normal'
+        if not included and not qc.SetVariantSelection(selection):
+            raise AssertionError(f'{model} could not select tool_only Quick Changer')
+        if stage.GetCompositionErrors():
+            raise AssertionError(f'{model} could not compose {selection} collision geometry')
+        receiver = stage.GetPrimAtPath(base.AppendChild('robot_side_qc'))
+        if not receiver or receiver.IsActive() != included:
+            raise AssertionError(f'{model} receiver activity differs in {selection}')
+        for group, files in groups.items():
+            if not included and group == removable_group:
+                continue
+            for file in files:
+                path = base.AppendPath(group).AppendChild(Path(file).stem)
+                solid_mesh(collider(path, 'Mesh', approximations=('convexHull',), newton=True))
+
+        if model == '2fg7':
+            collider(base.AppendPath('base_link/geo_39_1_1'), 'Mesh', enabled=False,
+                     purpose='default', approximations=('convexDecomposition',))
+            if included:
+                mesh_topology(collider(
+                    base.AppendPath('robot_side_qc/geo_39_1_1'), 'Mesh',
+                    purpose='default', approximations=('convexDecomposition',)))
+        else:
+            if stage.GetPrimAtPath(base.AppendChild('base_link_1')):
+                raise AssertionError(f'{base} still contains the old combined base collider')
+
+        for side in ('left', 'right'):
+            finger = geometry.AppendChild(f'{side}_finger_base_link')
+            tip = geometry.AppendChild(f'{side}_fingertip_link')
+            if model == '2fg7':
+                collider(finger.AppendPath('finger_base_link/finger_base_link'), 'Mesh',
+                         purpose='default', approximations=('convexDecomposition',))
+                collider(tip.AppendPath('silicone_fingertip_link/geo_1_1_1'), 'Mesh',
+                         enabled=False, purpose='default', approximations=('convexDecomposition',))
+                for index in range(14):
+                    collider(tip.AppendPath(f'Collisions/convex_{index:02d}'), 'Mesh',
+                             approximations=('convexHull',))
+            else:
+                collider(finger.AppendPath('finger_base_link_1/finger_base_link'), 'Mesh',
+                         approximations=('convexHull', 'convexDecomposition'))
+                collider(tip.AppendPath('fingertip_link_1/fingertip_link_1'), 'Mesh',
+                         enabled=False, approximations=('convexDecomposition',))
+                for name in ('upper_contact', 'lower_finger'):
+                    path = tip.AppendPath(f'reference_collisions/{name}')
+                    prim = collider(path, 'Cube')
+                    shape = contract['reference_fingers']['collision_model'][name]
+                    size = UsdGeom.Cube(prim).GetSizeAttr()
+                    if size.GetNumTimeSamples() or size.Get() != 1.0:
+                        raise AssertionError(f'{path} must use a unit Cube size')
+                    xform = UsdGeom.Xformable(prim)
+                    ops = xform.GetOrderedXformOps()
+                    if (xform.GetResetXformStack()
+                            or any(op.GetNumTimeSamples() or op.Get() is None for op in ops)
+                            or [op.GetOpName() for op in ops] != ['xformOp:translate', 'xformOp:scale']):
+                        raise AssertionError(f'{path} transform order differs')
+                    _assert_vector_close(ops[0].Get(), shape['center_m'], f'{path} center')
+                    _assert_vector_close(ops[1].Get(), shape['size_m'], f'{path} size')
+
+        actual = {
+            str(prim.GetPath()) for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies())
+            if collision_schemas.intersection(
+                prim.GetPrimTypeInfo().GetAppliedAPISchemas())
+        }
+        if actual - expected:
+            raise AssertionError(
+                f'{model} unexpected {selection} colliders: {", ".join(sorted(actual - expected))}')
+
+
+def _optional_joint_block(text: str, declaration: str) -> str:
+    """Return a joint override block when this layer authors one."""
+    if declaration not in text:
+        return ''
+    return _joint_block(text, declaration)
 
 
 def _validate_references(asset_root: Path, layers: dict[str, str]) -> None:
@@ -397,7 +705,8 @@ def _validate_rg_usd(entry: str, physics: str, physx: str,
 
 
 def _validate_usd(package_root: Path, contract: dict,
-                  reference_tuning: bool = False) -> None:
+                  reference_tuning: bool = False, *, description_root: Path | None = None,
+                  model_root: Path | None = None) -> None:
     if reference_tuning and 'layers' not in contract:
         contract = _with_reference_evidence(package_root, contract)
     source_root = package_root
@@ -416,8 +725,8 @@ def _validate_usd(package_root: Path, contract: dict,
             raise AssertionError('reference asset hashes differ from recorded tuning/evidence')
     _validate_references(package_root, layers)
     _validate_release_portability(package_root, layers)
-    entry = (package_root / contract['asset_entrypoint']).read_text(
-        encoding='utf-8')
+    entry_path = package_root / contract['asset_entrypoint']
+    entry = entry_path.read_text(encoding='utf-8')
     asset_directory = Path(contract['asset_entrypoint']).parent
     physics_path = package_root / asset_directory / (
         'payloads/Physics/physics.usda')
@@ -454,21 +763,10 @@ def _validate_usd(package_root: Path, contract: dict,
             entry, physics, physx, default_physx, robot, instances, usd,
             contract, reference_tuning)
         return
+    split_qc = ('RobotSideQC' in entry or 'def Xform "BaseCollisions"' in base
+                or 'def Xform "robot_side_qc"' in base)
     if reference_tuning:
-        if ('physics:approximation = "convexHull"' in instances or
-                'physics:approximation = "convexDecomposition"' not in
-                instances):
-            raise AssertionError(
-                '2FG collision meshes must use convex decomposition so concave '
-                'finger geometry is not filled by an invisible convex hull')
-        if contract['model'] == '2fg14':
-            collision_mesh_count = instances.count('PhysicsMeshCollisionAPI')
-            guide_purpose_count = instances.count('token purpose = "guide"')
-            if (collision_mesh_count == 0 or
-                    guide_purpose_count != collision_mesh_count):
-                raise AssertionError(
-                    '2FG14 collision-only meshes must use guide purpose so they '
-                    'cannot appear as rendered geometry')
+        _validate_2fg_collision_meshes(contract['model'], instances, split_qc)
         _validate_reference_finger_collisions(contract, base, instances)
 
     driven = _joint_block(
@@ -479,15 +777,18 @@ def _validate_usd(package_root: Path, contract: dict,
         physx, f'over "{usd["follower_joint"]}"')
     driven_physx = _joint_block(
         physx, f'over "{usd["actuated_joint"]}"')
-    drive_override = (_joint_block(
-        entry, f'over "{usd["actuated_joint"]}"') if reference_tuning else "")
+    drive_override = (_optional_joint_block(
+        entry, f'over "{usd["actuated_joint"]}"') if reference_tuning else '')
 
     _assert_close(_number(driven, 'physics:lowerLimit'),
                   usd['lower_limit_m'], 'USD driven lower limit')
     _assert_close(_number(driven, 'physics:upperLimit'),
                   usd['upper_limit_m'], 'USD driven upper limit')
     if reference_tuning:
-        _assert_close(_number(driven, 'drive:linear:physics:maxForce'),
+        # The shared-layer nominal force and the composed PhysX ceiling are
+        # separate values. A root opinion must not hide a changed ceiling.
+        _assert_close(_number_from_layers(
+                          'drive:linear:physics:maxForce', driven),
                       usd['maximum_drive_force_n'],
                       'USD drive maximum force')
         physx_drive_force = contract['drive_tuning'].get(
@@ -501,11 +802,16 @@ def _validate_usd(package_root: Path, contract: dict,
             # Validate the authored ceiling, not an unproven universal factor
             # between a datasheet grip rating and a generalized actuator force.
             _assert_close(
-                _number(driven_physx, 'drive:linear:physics:maxForce'),
+                _number_from_layers('drive:linear:physics:maxForce',
+                                    drive_override, driven_physx, driven),
                 physx_drive_force, 'PhysX single-drive maximum force')
-        _assert_close(_number(drive_override, 'drive:linear:physics:stiffness'),
+        _assert_close(_number_from_layers(
+                          'drive:linear:physics:stiffness',
+                          drive_override, driven_physx, driven),
                       contract['drive_tuning']['stiffness'], 'USD stiffness')
-        _assert_close(_number(drive_override, 'drive:linear:physics:damping'),
+        _assert_close(_number_from_layers(
+                          'drive:linear:physics:damping',
+                          drive_override, driven_physx, driven),
                       contract['drive_tuning']['damping'], 'USD damping')
         _assert_close(_number(driven_physx, 'physxJoint:armature'),
                       contract['drive_tuning']['armature_kg'],
@@ -561,6 +867,12 @@ def _validate_usd(package_root: Path, contract: dict,
             raise AssertionError(
                 f'USD contains non-articulation ROS coordinate {forbidden}')
 
+    if reference_tuning and split_qc:
+        if description_root is None:
+            description_root = _share_path(
+                'onrobot_gripper_description', _package_root().parent / 'onrobot_gripper_description')
+        _validate_2fg_split_collisions(entry_path, contract, description_root, model_root)
+
 
 def _validate_ros(
         contract: dict, ros_root: Path, description_root: Path) -> None:
@@ -568,62 +880,42 @@ def _validate_ros(
     xacro_path = ros_root / f'urdf/onrobot_{model}_realmesh_macro.xacro'
     xacro_text = xacro_path.read_text(encoding='utf-8')
     robot = ET.fromstring(xacro_text)
-    namespace = {'xacro': 'http://www.ros.org/wiki/xacro'}
-    arguments = {
-        item.attrib['name']: item.attrib['default']
-        for item in robot.findall('xacro:arg', namespace)
-    }
-    # ros2_control declarations reuse the joint names but are not kinematic
-    # URDF joints. Select only joints that own parent/child relationships.
-    joints = {
-        joint.attrib['name'].removeprefix('${prefix}'): joint
-        for joint in robot.findall('.//joint')
-        if ('name' in joint.attrib and joint.find('parent') is not None and
-            joint.find('child') is not None)
-    }
+    # Expand the installed control description: opening is a GPIO resource,
+    # while only the finger mechanism belongs to the kinematic tree.
+    xacro = shutil.which('xacro')
+    entry = ros_root / f'urdf/realmesh_onrobot_{model}.urdf.xacro'
+    if xacro is None or not entry.is_file():
+        raise AssertionError('cannot expand Isaac URDF: xacro or model entry is missing')
+    expanded = subprocess.run(
+        [xacro, str(entry), 'backend:=isaac'],
+        capture_output=True, text=True, check=False)
+    if expanded.returncode != 0:
+        raise AssertionError(f'Isaac URDF expansion failed: {expanded.stderr.strip()}')
+    robot = ET.fromstring(expanded.stdout)
+    joints = {joint.attrib['name']: joint for joint in robot.findall('./joint')}
     ros = contract['ros']
-    task = joints[ros['task_joint']]
+    task_name = ros['task_joint']  # Retained contract key; this names a GPIO.
+    task = robot.find(f"./ros2_control/gpio[@name='{task_name}']")
+    if task is None or task_name in joints:
+        raise AssertionError('ROS task opening must be a GPIO, not a kinematic joint')
+    for interface in ('command_interface', 'state_interface'):
+        if task.find(f"{interface}[@name='position']") is None:
+            raise AssertionError(f'ROS task GPIO is missing position {interface}')
+    hardware = {item.attrib['name']: item.text
+                for item in robot.findall('./ros2_control/hardware/param')}
+    _assert_close(float(hardware['task_min_m']), ros['task_minimum_m'],
+                  'ROS task lower limit')
+    _assert_close(float(hardware['task_max_m']), ros['task_maximum_m'],
+                  'ROS task upper limit')
     mechanism = joints[ros['mechanism_joint']]
+
+    def limit(joint, attribute):
+        return float(joint.find('limit').attrib[attribute])
+
     if model in ('rg2', 'rg6'):
-        # RG macros deliberately select a CAD linkage range by backend.  The
-        # raw macro therefore contains a symbolic xacro property and cannot
-        # prove the Isaac URDF contract by XML parsing alone.  Expand the
-        # actual model entry point with the same backend selection used by the
-        # Isaac bridge, then inspect the resulting physical joints.
-        xacro = shutil.which('xacro')
-        entry = ros_root / f'urdf/realmesh_onrobot_{model}.urdf.xacro'
-        if xacro is None or not entry.is_file():
-            raise AssertionError(
-                'cannot expand RG Isaac URDF: xacro or model entry point is '
-                'unavailable')
-        expanded = subprocess.run(
-            [xacro, str(entry), 'backend:=isaac'],
-            capture_output=True, text=True, check=False)
-        if expanded.returncode != 0:
-            raise AssertionError(
-                f'RG Isaac URDF expansion failed: {expanded.stderr.strip()}')
-        expanded_robot = ET.fromstring(expanded.stdout)
-        joints = {
-            joint.attrib['name']: joint
-            for joint in expanded_robot.findall('.//joint')
-            if (joint.find('parent') is not None and
-                joint.find('child') is not None)
-        }
-        task = joints[ros['task_joint']]
-        mechanism = joints[ros['mechanism_joint']]
-
-        def rg_limit(joint, attribute):
-            return float(joint.find('limit').attrib[attribute])
-
-        _assert_close(rg_limit(task, 'lower'), ros['task_minimum_m'],
-                      'ROS task lower limit')
-        _assert_close(rg_limit(task, 'upper'), ros['task_maximum_m'],
-                      'ROS task upper limit')
-        _assert_close(rg_limit(mechanism, 'lower'),
-                      ros['mechanism_minimum_rad'],
+        _assert_close(limit(mechanism, 'lower'), ros['mechanism_minimum_rad'],
                       'ROS mechanism lower limit')
-        _assert_close(rg_limit(mechanism, 'upper'),
-                      ros['mechanism_maximum_rad'],
+        _assert_close(limit(mechanism, 'upper'), ros['mechanism_maximum_rad'],
                       'ROS mechanism upper limit')
         profile_path = description_root / (
             f'config/finger_profiles/{model}_standard.yaml')
@@ -648,15 +940,6 @@ def _validate_ros(
         return
     follower = joints[contract['usd']['follower_joint']]
 
-    def limit(joint, attribute):
-        value = joint.find('limit').attrib[attribute]
-        match = re.fullmatch(r'\$\(arg ([^)]+)\)', value)
-        return float(arguments[match.group(1)] if match else value)
-
-    _assert_close(limit(task, 'lower'),
-                  ros['task_minimum_m'], 'ROS task lower limit')
-    _assert_close(limit(task, 'upper'),
-                  ros['task_maximum_m'], 'ROS task upper limit')
     _assert_close(limit(mechanism, 'lower'),
                   contract['usd']['lower_limit_m'],
                   'ROS physical lower limit')
@@ -665,7 +948,7 @@ def _validate_ros(
                   'ROS physical upper limit')
     mimic = follower.find('mimic')
     if (mimic is None or
-            mimic.attrib['joint'] != '${prefix}' + ros['mechanism_joint']):
+            mimic.attrib['joint'] != ros['mechanism_joint']):
         raise AssertionError('ROS follower does not mimic finger_stroke')
     _assert_close(float(mimic.attrib['multiplier']),
                   contract['usd']['mimic_multiplier'],
@@ -1245,7 +1528,8 @@ def validate(package_root: Path, ros_root: Path,
     if contract['runtime']['physics_backend'] != 'physx':
         raise AssertionError(
             f'the supplied {model} asset requires PhysX')
-    _validate_usd(package_root, contract, reference_tuning=include_internal_evidence)
+    _validate_usd(package_root, contract, reference_tuning=include_internal_evidence,
+                  description_root=description_root, model_root=ros_root)
     _validate_ros(contract, ros_root, description_root)
     if include_internal_evidence:
         _validate_kinematic_evidence(package_root, contract)
@@ -1284,6 +1568,7 @@ def main() -> int:
     parser.add_argument(
         '--with-internal-evidence', action='store_true',
         help=('also verify private runtime reports in a source checkout; '
+              'split-QC geometry checks require OpenUSD; '
               'these reports are not part of the installed package'))
     args = parser.parse_args()
 
