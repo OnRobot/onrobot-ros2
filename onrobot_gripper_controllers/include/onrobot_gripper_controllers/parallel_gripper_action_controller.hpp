@@ -12,7 +12,10 @@
 #include <hardware_interface/loaned_command_interface.hpp>
 #include <parallel_gripper_controller/parallel_gripper_action_controller.hpp>
 #include <rcl_interfaces/msg/set_parameters_result.hpp>
+#include <rclcpp/clock.hpp>
 #include <rclcpp/node_interfaces/node_parameters_interface.hpp>
+#include <rclcpp/time.hpp>
+#include <std_srvs/srv/trigger.hpp>
 
 #include <onrobot_tool_api/model_capabilities.hpp>
 
@@ -20,7 +23,8 @@ namespace onrobot_gripper_controllers {
 
 /// Standard ParallelGripperCommand controller with an explicit device Stop.
 ///
-/// Cancelling or replacing a goal requests Stop. Setting a new position alone
+/// The ~/stop service requests Stop even after a goal has finished.
+/// Cancelling or replacing a goal also requests Stop. Setting a new position alone
 /// does not reliably interrupt an OnRobot conventional movement. The controller
 /// keeps the base controller's action, feedback, tolerance and stall behavior.
 /// Replacement goals wait until the backend processes Stop.
@@ -38,12 +42,14 @@ namespace onrobot_gripper_controllers {
 /// NaN or infinity in position or velocity feedback aborts the action and
 /// queues Stop. It is not reported as object contact. Submit a new goal after
 /// valid feedback returns.
+/// Goal callbacks use a complete copy from the controller-manager thread.
+/// The manager checks current feedback again before sending motion.
 class ParallelGripperActionController final
     : public parallel_gripper_action_controller::GripperActionController {
 public:
   /// @brief Initialize the base action controller and declare speed settings.
   ///
-  /// Adds conventional_speed_control, conventional_speed_percent and model.
+  /// Adds conventional speed settings, model and opt-in limit validation.
   /// Propagates base initialization failures and returns ERROR if parameter
   /// declaration fails.
   controller_interface::CallbackReturn on_init() override;
@@ -108,7 +114,35 @@ private:
   cancel_with_stop(const std::shared_ptr<GoalHandle> goal_handle);
   void accept_with_preemption_stop(std::shared_ptr<GoalHandle> goal_handle);
   bool set_hold_position_if_valid();
+  void capture_admission_state();
+  double admission_state_elapsed_s() const;
   bool feedback_is_finite() const;
+  bool internal_target_valid(double target) const;
+  bool conventional_target_valid(double target, double force) const;
+  bool validate_conventional_limits_{false};
+  bool conventional_rg_{false};
+  std::string action_coordinate_name() const;
+  bool directional_control_{false};
+  bool internal_grip_{false};
+  // Hardware read() updates raw state storage outside this controller's lock.
+  // Only the manager thread reads those handles. Callbacks use this completed
+  // copy under lifecycle_mutex_; update revalidates it before dispatch.
+  struct AdmissionState {
+    std::optional<double> position, velocity, minimum, maximum, position_valid;
+    std::optional<double> internal_limits_valid, sample_age, diagnostic_age;
+    std::optional<double> reconnects, recovery_ack;
+    std::optional<double> power_valid, maximum_force, default_force;
+    std::optional<double> velocity_calibration, velocity_calibration_valid;
+    std::chrono::steady_clock::time_point sampled_at{};
+  } admission_state_;
+  struct GoalStateSnapshot {
+    double minimum, maximum, reconnects, recovery_ack;
+  };
+  std::optional<GoalStateSnapshot> read_goal_snapshot() const;
+  bool goal_snapshot_is_current(const std::optional<GoalStateSnapshot> &snapshot) const;
+  std::optional<GoalStateSnapshot> goal_snapshot_;
+  std::optional<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>
+      grip_direction_interface_;
   struct ConventionalVelocitySnapshot {
     onrobot::ConventionalVelocityCalibration velocity_calibration{
         onrobot::ConventionalVelocityCalibration::A};
@@ -124,6 +158,7 @@ private:
   struct GoalSpeedReservation {
     int speed_percent{50};
     std::optional<ConventionalVelocitySnapshot> si_velocity;
+    std::optional<GoalStateSnapshot> state;
   };
   bool read_conventional_velocity_context(
       double &maximum_force_n, double &default_force_n,
@@ -140,6 +175,21 @@ private:
   void clear_conventional_command_event();
   bool issue_conventional_command_event();
   void cancel_active_goal();
+  bool interrupt_motion();
+  void create_stop_service();
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr stop_service_;
+  std::uint64_t stop_service_generation_{0};
+  struct CommandTime {
+    rclcpp::Time stamp;
+    std::uint64_t clock_sequence;
+  };
+  std::optional<CommandTime> read_command_time() const;
+  void record_stop_time();
+  std::atomic<std::uint64_t> clock_sequence_{0};
+  rclcpp::JumpHandler::SharedPtr clock_jump_handler_;
+  std::uint64_t action_clock_sequence_{0};
+  std::optional<rclcpp::Time> last_stop_time_;
+  bool stop_seen_{false};
   RealtimeGoalHandlePtr retiring_goal_;
   void request_stop();
   bool issue_stop_command();
@@ -176,7 +226,8 @@ private:
       accepted_goal_speed_percent_;
   std::optional<ConventionalVelocitySnapshot>
       pending_conventional_velocity_snapshot_;
-  std::chrono::steady_clock::time_point admission_started_{};
+  // Dispatch and admission are exclusive phases; publication starts a new timer.
+  std::chrono::steady_clock::time_point command_phase_started_{};
   const GripperCommandAction::Result::SharedPtr invalid_feedback_result_{
       std::make_shared<GripperCommandAction::Result>()};
   std::atomic_bool stop_requested_{false};

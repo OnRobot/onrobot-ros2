@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find onrobot_gripper_description)/urdf/quick_changer.xacro"/>
+
+  <xacro:macro name="onrobot_rg6_base" params="prefix mesh_path robot_side_qc">
+    <xacro:property name="qc" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/quick_changer.yaml')['rg6']}"/>
+    <link name="${prefix}base_link">
+      <xacro:if value="${robot_side_qc}">
+        <inertial>
+          <origin xyz="-0.00121788599047724 -0.000550668033101437 0.0187282967117692" rpy="0 0 0"/>
+          <mass value="0.494164991448393"/>
+          <inertia ixx="6.64001336616449E-05" ixy="-1.76622602816932E-08" ixz="3.54902398565887E-07"
+                   iyy="6.08703694320358E-05" iyz="-1.99495160489733E-07" izz="0.000104892887141359"/>
+        </inertial>
+      </xacro:if>
+      <xacro:unless value="${robot_side_qc}">
+        <xacro:onrobot_qc_tool_inertial model="rg6"/>
+      </xacro:unless>
+      <visual>
+        <origin xyz="0 0 0.01384" rpy="${pi} 0 0"/>
+        <geometry><mesh filename="${mesh_path}/base_link.dae"/></geometry>
+      </visual>
+      <visual name="tool_side_qc_parts">
+        <geometry><mesh filename="${mesh_path}/tool_side_qc_parts.dae"/></geometry>
+      </visual>
+      <xacro:onrobot_qc_collision_set names="${qc['base_collision_meshes']}"
+        directory="${mesh_path}/base_collisions" name_prefix="base_collision_" xyz="0 0 0"/>
+      <xacro:if value="${robot_side_qc}">
+        <visual name="robot_side_qc">
+          <origin xyz="0 0 0.01384" rpy="${pi} 0 0"/>
+          <geometry><mesh filename="${mesh_path}/robot_side_qc.dae"/></geometry>
+        </visual>
+        <xacro:onrobot_qc_collision_set names="${qc['receiver_collision_meshes']}"
+          directory="${mesh_path}/receiver_collisions" name_prefix="robot_side_qc_collision_" xyz="0 0 0"/>
+      </xacro:if>
+    </link>
+    <xacro:onrobot_qc_tool_mount prefix="${prefix}" parent="${prefix}base_link"
+      xyz="0 0 ${qc['mating_plane_mm']*0.001}"/>
+  </xacro:macro>
+</robot>

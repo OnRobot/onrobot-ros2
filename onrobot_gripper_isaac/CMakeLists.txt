@@ -44,6 +44,10 @@ install(
     scripts/run_articulation_test.py
     scripts/run_hardware_in_loop.py
     scripts/run_ros_bridge.py
+    scripts/run_conventional_ros_bridge.py
+    scripts/run_rg2ft_ros_bridge.py
+    scripts/run_three_finger_ros_bridge.py
+    scripts/run_hex_wrench_demo.py
     scripts/run_kinematic_qualification.py
     scripts/run_drive_step_response.py
     scripts/run_2fg_dynamic_contact_test.py
@@ -64,12 +68,90 @@ install(
   FILES
     scripts/asset_visual_materials.py
     scripts/isaac_model_contract.py
+    scripts/three_finger_sim_session.py
+    scripts/conventional_sim_session.py
+    scripts/bridge_watchdog_diagnostics.py
+    scripts/rg2ft_sim_coordinates.py
+    scripts/rg2ft_sim_sensors.py
+    scripts/rg2ft_sim_imu.py
+    scripts/rg2ft_sim_telemetry.py
+    scripts/rg2ft_isaac_adapter.py
     scripts/grip_drive_control.py
     scripts/isaac_runtime_compat.py
     scripts/showcase_branding.py
     scripts/synthetic_grip_learning.py
   DESTINATION lib/${PROJECT_NAME}
 )
+
+# The evaluation runner uses the same maintained controller as the standalone
+# asset repository. Keep its source there instead of maintaining a second copy.
+set(three_finger_tools
+  three_finger_motion.py isaac_three_finger_controller.py preview_lighting.py)
+set(three_finger_tools_available TRUE)
+foreach(tool IN LISTS three_finger_tools)
+  if(NOT EXISTS "${asset_repository}/tools/${tool}")
+    set(three_finger_tools_available FALSE)
+  endif()
+endforeach()
+if(three_finger_tools_available)
+  foreach(tool IN LISTS three_finger_tools)
+    install(FILES "${asset_repository}/tools/${tool}" DESTINATION lib/${PROJECT_NAME})
+  endforeach()
+else()
+  message(STATUS "3FG Isaac Move controller unavailable in this asset release; parallel models remain available")
+endif()
+
+# Reuse the accepted non-ROS controller and its canonical scene helpers.
+set(conventional_tools isaac_gripper_runtime.py isaac_two_finger_controller.py
+  two_finger_controller.py two_finger_configuration.py two_finger_scene.py preview_lighting.py)
+set(conventional_tools_available TRUE)
+install(FILES "${asset_repository}/tools/quick_changer.py"
+  DESTINATION share/${PROJECT_NAME}/tools OPTIONAL)
+foreach(tool IN LISTS conventional_tools)
+  if(NOT EXISTS "${asset_repository}/tools/${tool}")
+    set(conventional_tools_available FALSE)
+  endif()
+endforeach()
+if(conventional_tools_available)
+  foreach(tool IN LISTS conventional_tools)
+    install(FILES "${asset_repository}/tools/${tool}" DESTINATION share/${PROJECT_NAME}/tools)
+  endforeach()
+else()
+  message(STATUS "Conventional two-finger controller unavailable in this asset release; joint-drive control remains available")
+endif()
+
+# Preserve the standalone controller's relative asset/tool layout.
+if(EXISTS "${asset_repository}/tools/rg2_ft/exts/onrobot.rg2ft.panel/rg2ft_panel/runtime.py")
+  install(DIRECTORY "${asset_repository}/tools/rg2_ft" DESTINATION share/${PROJECT_NAME}/tools
+    PATTERN "__pycache__" EXCLUDE PATTERN "*.pyc" EXCLUDE)
+endif()
+
+# The standalone HEX example owns its scene and has no ROS dependency.
+if(EXISTS "${asset_repository}/tools/show_hex_wrench.py" AND
+   EXISTS "${asset_repository}/tools/hex_wrench.py")
+  install(FILES "${asset_repository}/tools/show_hex_wrench.py"
+                "${asset_repository}/tools/hex_wrench.py"
+                "${asset_repository}/tools/preview_lighting.py" DESTINATION share/${PROJECT_NAME}/tools)
+endif()
+
+# RG tools are optional independently of the 2FG helper closure.
+set(rg_conventional_tools isaac_gripper_runtime.py isaac_rg_controller.py
+  rg_controller.py rg_scene.py preview_lighting.py)
+set(rg_conventional_tools_available TRUE)
+foreach(tool IN LISTS rg_conventional_tools)
+  if(NOT EXISTS "${asset_repository}/tools/${tool}")
+    set(rg_conventional_tools_available FALSE)
+  endif()
+endforeach()
+if(rg_conventional_tools_available)
+  install(FILES "${asset_repository}/tools/rg_configuration.py"
+    DESTINATION share/${PROJECT_NAME}/tools OPTIONAL)
+  foreach(tool IN LISTS rg_conventional_tools)
+    install(FILES "${asset_repository}/tools/${tool}" DESTINATION share/${PROJECT_NAME}/tools)
+  endforeach()
+else()
+  message(STATUS "Conventional RG controller unavailable in this asset release; joint-drive control remains available")
+endif()
 
 install(
   FILES README.md

@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Removing a robot-side QC does not move the existing base_link frame. -->
+  <xacro:arg name="robot_side_qc" default="true"/>
+  <xacro:arg name="group_qc_collisions" default="false"/>
+
+  <xacro:macro name="onrobot_qc_tool_inertial" params="model">
+    <xacro:property name="qc_mass" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/quick_changer.yaml')[model]['tool_only']}"/>
+    <inertial>
+      <origin xyz="${qc_mass['center'][0]} ${qc_mass['center'][1]} ${qc_mass['center'][2]}" rpy="0 0 0"/>
+      <mass value="${qc_mass['mass']}"/>
+      <inertia ixx="${qc_mass['inertia'][0]}" ixy="${qc_mass['inertia'][1]}" ixz="${qc_mass['inertia'][2]}"
+               iyy="${qc_mass['inertia'][3]}" iyz="${qc_mass['inertia'][4]}" izz="${qc_mass['inertia'][5]}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="onrobot_qc_tool_mount" params="prefix parent xyz rpy:='0 0 0'">
+    <link name="${prefix}tool_side_qc_mount"/>
+    <joint name="${prefix}tool_side_qc_mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${prefix}tool_side_qc_mount"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- The housing and its four screws stay on the tool. -->
+  <xacro:macro name="onrobot_qc_tool_housing" params="xyz:='0 0 0' rpy:='0 0 0' group_with_base:=false">
+    <visual name="tool_side_qc_housing">
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <geometry><mesh filename="package://onrobot_gripper_description/meshes/quick_changer/tool_housing.dae"/></geometry>
+    </visual>
+    <!-- The detailed 2FG7 planning base already includes the housing at this origin. -->
+    <xacro:property name="grouped" value="$(arg group_qc_collisions)"/>
+    <xacro:unless value="${grouped and group_with_base}">
+      <xacro:property name="pieces" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/quick_changer.yaml')['tool_housing_collisions']}"/>
+      <xacro:onrobot_qc_collision_set names="${pieces}" directory="package://onrobot_gripper_description/meshes/quick_changer/collision" name_prefix="tool_side_qc_housing_" xyz="${xyz}" rpy="${rpy}"/>
+    </xacro:unless>
+  </xacro:macro>
+
+  <!-- MoveIt can use one triangle mesh per fixed set. Physics keeps the convex pieces. -->
+  <xacro:macro name="onrobot_qc_collision_set" params="names directory name_prefix xyz rpy:='0 0 0'">
+    <xacro:if value="$(arg group_qc_collisions)">
+      <collision name="${name_prefix}grouped">
+        <origin xyz="${xyz}" rpy="${rpy}"/>
+        <geometry><mesh filename="${directory}_grouped.stl"/></geometry>
+      </collision>
+    </xacro:if>
+    <xacro:unless value="$(arg group_qc_collisions)">
+      <xacro:onrobot_qc_collision_meshes names="${names}" directory="${directory}" name_prefix="${name_prefix}" xyz="${xyz}" rpy="${rpy}"/>
+    </xacro:unless>
+  </xacro:macro>
+
+  <xacro:macro name="onrobot_qc_collision_meshes" params="names directory name_prefix xyz rpy:='0 0 0' index:=0 end:=-1">
+    <xacro:property name="stop" value="${len(names) if end == -1 else end}"/>
+    <xacro:if value="${stop - index == 1}">
+      <collision name="${name_prefix}${index}">
+        <origin xyz="${xyz}" rpy="${rpy}"/>
+        <geometry><mesh filename="${directory}/${names[index]}"/></geometry>
+      </collision>
+    </xacro:if>
+    <xacro:if value="${stop - index > 1}">
+      <xacro:property name="mid" value="${(index + stop) // 2}"/>
+      <xacro:onrobot_qc_collision_meshes names="${names}" directory="${directory}" name_prefix="${name_prefix}" xyz="${xyz}" rpy="${rpy}" index="${index}" end="${mid}"/>
+      <xacro:onrobot_qc_collision_meshes names="${names}" directory="${directory}" name_prefix="${name_prefix}" xyz="${xyz}" rpy="${rpy}" index="${mid}" end="${stop}"/>
+    </xacro:if>
+  </xacro:macro>
+</robot>

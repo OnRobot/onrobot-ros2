@@ -1,0 +1,56 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/RobotModel
+      Name: HEX CAD assembly (evaluation)
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: robot_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+      Visual Enabled: true
+      Collision Enabled: false
+    - Class: rviz_default_plugins/TF
+      Name: Mounting and sensing frames
+      Enabled: false
+      Show Axes: true
+      Show Names: true
+      Show Arrows: false
+      Marker Scale: 0.05
+    - Class: rviz_default_plugins/Wrench
+      Name: Device wrench
+      Enabled: false
+      Topic:
+        Value: hex_sensor/wrench
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        Depth: 5
+      Force Arrow Scale: 0.004
+      Torque Arrow Scale: 0.02
+      Arrow Width: 0.014
+      Force Color: 200; 30; 80
+      Torque Color: 230; 140; 10
+  Global Options:
+    Background Color: 223; 228; 232
+    Fixed Frame: hex_flange
+    Frame Rate: 20
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 0.172
+      Focal Point: {X: 0, Y: -0.004, Z: 0.031}
+      Invert Z Axis: true
+      Name: Current View
+      Near Clip Distance: 0.001
+      Pitch: -0.46
+      Target Frame: <Fixed Frame>
+      Yaw: 5.50
+Window Geometry: {Height: 850, Width: 1200, X: 30, Y: 30}

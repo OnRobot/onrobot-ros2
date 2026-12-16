@@ -1,6 +1,7 @@
 /**/controller_manager:
   ros__parameters:
     update_rate: 100
+    hardware_components_initial_state.shutdown_on_initial_state_failure: false
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
     gripper_controller:
@@ -29,7 +30,7 @@
 /**/joint_state_broadcaster:
   ros__parameters:
     use_local_topics: true
-    joints: [grip_stroke, finger_joint]
+    joints: [finger_joint]
     interfaces: [position, velocity]
 
 /**/realtime_controller:

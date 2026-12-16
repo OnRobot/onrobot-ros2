@@ -87,20 +87,18 @@ finish, contamination and a different workpiece can change the real coefficient.
 
 USD stores angular drive gains per degree. The RG values in the files are
 therefore approximately 1.745329 for stiffness and 0.139626 / 0.457130 for
-RG2 / RG6 damping. RG mimic joints use a damping ratio of 1.0. The primary
-armature reflects the firmware motor-inertia reference through the gear ratio:
-`J_motor × ratio²`, using 0.0000035 kg m² and ratios 290 / 700. It adds joint-space
-inertia, not mass or weight to the housing. These are model references, not
-individually measured motor inertias; gearbox friction, compliance and controller
-behavior are not fully identified. RG6 damping uses the corresponding critical
-damping estimate; RG2 damping also matches bounded unloaded response timing.
+RG2 / RG6 damping. RG mimic joints use a damping ratio of 1.0.
 
-The 2FG armature values add inertia at the joints to stabilize the simulation.
-They are provisional and are not measured rotor inertias. The 2FG14 value scales the 2FG7 assumption by the
-squared firmware gear-ratio difference. Matched damping approximates
-`2 sqrt(stiffness × armature)`; adding armature without damping causes free-motion
-oscillation. Neither this servo model nor its fast bare-joint response models
-the firmware's command slew, voltage loop or hardware timing.
+Armature adds inertia at the joint without changing the mass of the housing.
+The values in the table are estimates, not measurements on individual grippers.
+RG6 uses an estimate of critical damping. RG2 damping matches the unloaded
+response timing. The model does not fully reproduce gearbox friction,
+compliance or controller behavior.
+
+On 2FG grippers, armature helps stabilize the simulation. Damping approximates
+`2 sqrt(stiffness × armature)`. Adding armature without damping can cause
+oscillation during free motion. The simulated drive does not reproduce the
+timing of the hardware controller.
 
 A drive ceiling is a limit on generalized actuator effort, not a requested or
 measured grip force. A position drive below that limit depends on its gains,

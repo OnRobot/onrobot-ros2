@@ -12,13 +12,10 @@ Visualization Manager:
       Class: rviz_default_plugins/RobotModel
       Collision Enabled: false
       Description Source: Topic
-      Description Topic: /robot_description
+      Description Topic: robot_description
       Enabled: true
       Name: 2FG7 Model
       TF Prefix: ""
-      # A finite refresh interval avoids an OGRE/RViz shutdown race in the
-      # sandbox's software-rendered display while remaining fluid for a
-      # gripper demo.
       Update Interval: 0.1
       Value: true
       Visual Enabled: true

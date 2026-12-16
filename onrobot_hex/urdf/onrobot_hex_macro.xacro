@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="onrobot_hex_component" params="name mesh z yaw:=0">
+    <visual name="${name}">
+      <origin xyz="0 0 ${z}" rpy="0 0 ${yaw}"/>
+      <geometry><mesh filename="package://onrobot_hex/meshes/${mesh}.dae"/></geometry>
+    </visual>
+    <collision name="${name}">
+      <origin xyz="0 0 ${z}" rpy="0 0 ${yaw}"/>
+      <geometry><mesh filename="package://onrobot_hex/meshes/collision/${mesh}.stl"/></geometry>
+    </collision>
+  </xacro:macro>
+
+  <xacro:macro name="onrobot_hex_inertial" params="body accessory body_mass qc_mass">
+    <!-- Both centers and tensors use the flange axes. Shift both central
+         tensors to the combined center with the parallel axis theorem. -->
+    <xacro:property name="total" value="${body_mass + qc_mass}"/>
+    <xacro:property name="b" value="${body.center_m}"/>
+    <xacro:property name="q" value="${accessory.center_m}"/>
+    <xacro:property name="ib" value="${body.unit_inertia_m2}"/>
+    <xacro:property name="iq" value="${accessory.unit_inertia_m2}"/>
+    <xacro:property name="dx" value="${b[0]-q[0]}"/>
+    <xacro:property name="dy" value="${b[1]-q[1]}"/>
+    <xacro:property name="dz" value="${b[2]-q[2]}"/>
+    <xacro:property name="k" value="${body_mass * qc_mass / total}"/>
+    <inertial>
+      <origin xyz="${b[0]-qc_mass/total*dx} ${b[1]-qc_mass/total*dy} ${b[2]-qc_mass/total*dz}"/>
+      <mass value="${total}"/>
+      <inertia ixx="${body_mass*ib[0][0] + qc_mass*iq[0][0] + k*(dy*dy+dz*dz)}"
+               ixy="${body_mass*ib[0][1] + qc_mass*iq[0][1] - k*dx*dy}"
+               ixz="${body_mass*ib[0][2] + qc_mass*iq[0][2] - k*dx*dz}"
+               iyy="${body_mass*ib[1][1] + qc_mass*iq[1][1] + k*(dx*dx+dz*dz)}"
+               iyz="${body_mass*ib[1][2] + qc_mass*iq[1][2] - k*dy*dz}"
+               izz="${body_mass*ib[2][2] + qc_mass*iq[2][2] + k*(dx*dx+dy*dy)}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="onrobot_hex"
+      params="variant:='E' quick_changer:='none' qc_mass_kg:=0 prefix:='' parent:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0'">
+    <xacro:if value="${not python.isinstance(prefix, str) or not python.isinstance(parent, str)}">
+      ${xacro.fatal('prefix and parent must be strings; quote boolean-like Xacro literals, for example prefix=&quot;\'true\'&quot;')}
+    </xacro:if>
+    <xacro:if value="${python.isinstance(qc_mass_kg, bool)}">
+      ${xacro.fatal('qc_mass_kg must be a number, not a boolean')}
+    </xacro:if>
+    <xacro:if value="${variant not in ('E', 'H')}">
+      ${xacro.fatal('HEX variant must be E or H')}
+    </xacro:if>
+    <xacro:if value="${quick_changer not in ('none', 'receiver', 'complete')}">
+      ${xacro.fatal('quick_changer must be none, receiver or complete')}
+    </xacro:if>
+    <xacro:property name="extra" value="${float(qc_mass_kg)}"/>
+    <xacro:if value="${not math.isfinite(extra) or extra &lt; 0 or (quick_changer != 'complete' and extra != 0)}">
+      ${xacro.fatal('Use qc_mass_kg only for the added tool plate. Its mass must be finite and nonnegative.')}
+    </xacro:if>
+    <xacro:property name="p" value="${xacro.load_yaml('$(find onrobot_hex)/config/physical.yaml')}"/>
+    <link name="${prefix}hex_flange"/>
+    <xacro:if value="${parent != ''}">
+      <joint name="${prefix}hex_flange_joint" type="fixed">
+        <parent link="${parent}"/><child link="${prefix}hex_flange"/>
+        <origin xyz="${origin_xyz}" rpy="${origin_rpy}"/>
+      </joint>
+    </xacro:if>
+    <link name="${prefix}hex_body">
+      <xacro:onrobot_hex_inertial body="${p.body}" accessory="${p.complete}"
+          body_mass="${0.347 if variant == 'E' else 0.350}" qc_mass="${extra}"/>
+      <xacro:onrobot_hex_component name="${prefix}hex_housing" mesh="body" z="0"/>
+      <xacro:onrobot_hex_component name="${prefix}hex_backplate_a" mesh="backplate_a" z="0"/>
+      <visual name="${prefix}hex_markings">
+        <geometry><mesh filename="package://onrobot_hex/meshes/markings.dae"/></geometry>
+      </visual>
+      <xacro:if value="${quick_changer == 'complete'}">
+        <xacro:onrobot_hex_component name="${prefix}hex_tool_plate" mesh="quick_changer_tool"
+            z="${p.tool_origin_z_m}" yaw="${pi/2}"/>
+      </xacro:if>
+    </link>
+    <joint name="${prefix}hex_body_joint" type="fixed">
+      <parent link="${prefix}hex_flange"/><child link="${prefix}hex_body"/>
+    </joint>
+    <link name="${prefix}hex_sensing"/>
+    <joint name="${prefix}hex_sensing_joint" type="fixed">
+      <parent link="${prefix}hex_body"/><child link="${prefix}hex_sensing"/>
+      <origin xyz="0 0 ${p.sensing_z_m}"/>
+    </joint>
+    <link name="${prefix}hex_tool"/>
+    <joint name="${prefix}hex_tool_joint" type="fixed">
+      <parent link="${prefix}hex_body"/><child link="${prefix}hex_tool"/>
+      <origin xyz="0 0 ${p.tool_z_m[quick_changer]}"/>
+    </joint>
+  </xacro:macro>
+</robot>

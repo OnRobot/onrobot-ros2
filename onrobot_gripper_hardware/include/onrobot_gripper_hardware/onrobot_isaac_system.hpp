@@ -1,19 +1,25 @@
 #pragma once
+#include "onrobot_gripper_hardware/internal_grip_command.hpp"
 #include <onrobot_gripper_msgs/fault_recovery_protocol.hpp>
 
+#include "onrobot_gripper_hardware/command_sequence.hpp"
 #include "onrobot_gripper_hardware/command_stop_gate.hpp"
+#include "onrobot_gripper_hardware/declarative_contact_spans.hpp"
 
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <onrobot_gripper_description/gripper_profile.hpp>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #include <hardware_interface/system_interface.hpp>
 #include <onrobot_gripper_msgs/diagnostic_interfaces.hpp>
+#include <onrobot_gripper_msgs/msg/isaac_joint_drive_command.hpp>
+#include <onrobot_gripper_msgs/msg/isaac_joint_drive_stop_state.hpp>
 #include <rclcpp/macros.hpp>
 #include <rclcpp/publisher.hpp>
 #include <rclcpp/subscription.hpp>
@@ -54,6 +60,9 @@ public:
   /// Controllers use the same task interfaces as with a physical gripper.
   std::vector<hardware_interface::CommandInterface::SharedPtr>
   on_export_command_interfaces() override;
+  hardware_interface::return_type perform_command_mode_switch(
+      const std::vector<std::string> &start,
+      const std::vector<std::string> &stop) override;
   /// @brief Create the physical-joint command publisher and feedback
   /// subscription.
   ///
@@ -67,10 +76,10 @@ public:
   /// targets are discarded; activation alone does not establish valid feedback.
   hardware_interface::CallbackReturn
   on_activate(const rclcpp_lifecycle::State &) override;
-  /// @brief Publish a hold using current feedback, or zero velocity without it.
+  /// @brief Request a simulated drive hold and deactivate.
   ///
-  /// Disables motion and prevents earlier targets from being reused. Publishing
-  /// a command does not confirm that the simulator has applied it.
+  /// Earlier targets are discarded. The joint-drive bridge reports application
+  /// after installing the hold and advancing physics.
   hardware_interface::CallbackReturn
   on_deactivate(const rclcpp_lifecycle::State &) override;
   /// @brief Check received joint feedback and map it to task aperture.
@@ -90,23 +99,38 @@ public:
 
   /// @cond INTERNAL
 private:
+  using DriveCommand = onrobot_gripper_msgs::msg::IsaacJointDriveCommand;
+  using DriveStopState = onrobot_gripper_msgs::msg::IsaacJointDriveStopState;
+
+  InternalGripCommand internal_grip_command_;
+  DeclarativeContactSpans contact_spans_;
   onrobot_gripper_msgs::recovery::State recovery_state_;
   CommandStopGate command_stop_gate_;
+  DeferredRealtimeStop deferred_realtime_stop_;
+  ConventionalCommandClaim conventional_claim_;
   bool hasState(const hardware_interface::ComponentInfo &joint,
                 const std::string &name) const;
   bool hasCommand(const hardware_interface::ComponentInfo &joint,
                   const std::string &name) const;
   void receiveJointState(const sensor_msgs::msg::JointState &message);
+  void receiveStopState(const DriveStopState &message);
+  void requestDriveStop(double realtime_sequence = 0.0);
+  void publishDriveStop();
+  void discardMotionDuringDriveStop();
+  void seedConventionalHold();
+  double conventionalPosition() const;
   void publishPosition(double task_position_m);
   void publishVelocity(double task_velocity_m_s);
   void publishPhysicalCommand(double physical_position_m,
                               double physical_velocity_m_s);
+  double taskPositionForPhysical(double physical_position) const;
   void updateDerivedState(double physical_position_m,
                           double physical_velocity_m_s);
   void updateDiagnosticStates();
   bool currentFeedbackAvailable();
 
   hardware_interface::HardwareInfo info_;
+  hardware_interface::ComponentInfo task_gpio_;
   std::string task_joint_;
   std::string physical_joint_;
   std::string isaac_joint_{"finger_stroke"};
@@ -121,9 +145,25 @@ private:
   std::chrono::milliseconds state_timeout_{250};
 
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr command_publisher_;
+  rclcpp::Publisher<DriveCommand>::SharedPtr drive_publisher_;
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr
       state_subscription_;
+  rclcpp::Subscription<DriveStopState>::SharedPtr stop_state_subscription_;
   std::mutex state_mutex_;
+  uint64_t received_stop_epoch_{0};
+  uint64_t received_stop_client_id_{0};
+  uint64_t received_stop_id_{0};
+  double received_hold_position_{std::numeric_limits<double>::quiet_NaN()};
+  std::chrono::steady_clock::time_point received_stop_state_at_{};
+  uint64_t bridge_epoch_{0};
+  uint64_t drive_client_id_{0};
+  uint64_t drive_stop_id_{0};
+  double drive_stop_realtime_sequence_{0.0};
+  double drive_stop_conventional_sequence_{0.0};
+  double retired_drive_stop_sequence_{0.0};
+  bool drive_stop_pending_{false};
+  double unbound_hold_position_{std::numeric_limits<double>::quiet_NaN()};
+  bool bridge_status_fresh_{false};
   double received_physical_position_{0.0};
   double received_physical_velocity_{std::numeric_limits<double>::quiet_NaN()};
   std::chrono::steady_clock::time_point received_at_{};
@@ -145,6 +185,8 @@ private:
   // even if a later Stop or lifecycle transition has made the joint idle.
   bool motion_command_seen_{false};
   double startup_hold_position_{std::numeric_limits<double>::quiet_NaN()};
+  double startup_hold_physical_position_{std::numeric_limits<double>::quiet_NaN()};
+  double measured_physical_position_{std::numeric_limits<double>::quiet_NaN()};
   bool feedback_loss_stop_pending_{false};
   bool feedback_loss_stop_sent_{false};
   bool conventional_recovery_gate_{false};
@@ -152,7 +194,8 @@ private:
   bool rg_model_{false};
   double realtime_force_min_{0.0};
   double realtime_force_max_{95.0};
-  std::unique_ptr<RgVisualKinematics> rg_kinematics_;
+  std::unique_ptr<RgCadKinematics> rg_kinematics_;
+  std::unique_ptr<onrobot_gripper_description::GripperProfile> assembly_profile_;
 
   double position_command_{0.0};
   double effort_command_{0.0};
@@ -164,6 +207,7 @@ private:
   double fault_recovery_sequence_command_{0.0};
   double stop_sequence_command_{0.0};
   double conventional_sequence_command_{0.0};
+  double conventional_target_{std::numeric_limits<double>::quiet_NaN()};
   uint64_t last_realtime_sequence_{0};
   uint64_t last_fault_recovery_sequence_{0};
   int realtime_mode_{-1};
@@ -203,6 +247,7 @@ private:
   double sample_age_state_{std::numeric_limits<double>::quiet_NaN()};
   double requested_command_sequence_state_{0.0};
   double applied_command_sequence_state_{0.0};
+  double realtime_stop_ack_{0.0};
   double successful_cycles_state_{0.0};
   double failed_cycles_state_{0.0};
   double missed_deadlines_state_{0.0};

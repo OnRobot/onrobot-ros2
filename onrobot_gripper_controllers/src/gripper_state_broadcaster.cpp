@@ -92,6 +92,14 @@ double finiteOrZero(double i_value) {
   return std::isfinite(i_value) ? i_value : 0.0;
 }
 
+uint64_t counterOrZero(double i_value) {
+  return std::isfinite(i_value) && i_value >= 0.0 &&
+                 i_value < static_cast<double>(std::numeric_limits<uint64_t>::max()) &&
+                 std::floor(i_value) == i_value
+             ? static_cast<uint64_t>(i_value)
+             : 0;
+}
+
 int64_t steadyNowNs() {
   return std::chrono::duration_cast<std::chrono::nanoseconds>(
              std::chrono::steady_clock::now().time_since_epoch())
@@ -172,8 +180,13 @@ GripperStateBroadcaster::on_configure(const rclcpp_lifecycle::State &) {
   auto publisher = node->create_publisher<GripperState>(
       "~/state", rclcpp::SensorDataQoS().keep_last(1));
   m_realtimePublisher = std::make_unique<StatePublisher>(publisher);
+  m_contactPublisher = std::make_unique<ContactPublisher>(
+      node->create_publisher<onrobot_gripper_msgs::msg::ContactSpans>(
+          "~/contact_spans", rclcpp::SensorDataQoS().keep_last(1)));
   auto &message = m_realtimePublisher->msg_;
   message.model = m_model;
+  message.task_resource = m_taskJoint;
+  message.physical_joint_name = m_mechanismJoint;
   // Configured text is not evidence of the connected device's firmware.
   message.firmware.clear();
   message.firmware.reserve(64);
@@ -228,24 +241,45 @@ GripperStateBroadcaster::update(const rclcpp::Time &i_time,
   auto &state = m_realtimePublisher->msg_;
   state.header.stamp = i_time;
   const double sampleAge = value(m_taskJoint + "/sample_age");
-  const double boundedAge =
-      std::isfinite(sampleAge) && sampleAge >= 0.0 ? sampleAge : 0.0;
+  const bool ageValid = std::isfinite(sampleAge) && sampleAge >= 0.0 &&
+      sampleAge < static_cast<double>(std::numeric_limits<int32_t>::max());
+  // A missing age is unknown, never a newly received sample. Keep invalid
+  // numbers out of the message, while preserving their invalidity explicitly.
+  const double boundedAge = ageValid ? sampleAge : -1.0;
   state.sample_age = rclcpp::Duration::from_seconds(boundedAge);
-  state.received_time = i_time - rclcpp::Duration::from_seconds(boundedAge);
-  state.sample_sequence = static_cast<uint64_t>(
-      std::max(0.0, value(m_taskJoint + "/sample_sequence")));
+  state.received_time = rclcpp::Time(ageValid
+      ? std::max<int64_t>(0, i_time.nanoseconds() -
+            rclcpp::Duration::from_seconds(boundedAge).nanoseconds())
+      : 0, i_time.get_clock_type());
+  state.sample_sequence = counterOrZero(value(m_taskJoint + "/sample_sequence"));
+  const bool sampleAvailable = ageValid && state.sample_sequence > 0;
 
-  state.task_aperture_valid = valid(m_taskJoint + "/task_position_valid");
   const double taskAperture = value(m_taskJoint + "/position");
   const double taskVelocity = value(m_taskJoint + "/velocity");
+  state.task_aperture_valid = sampleAvailable &&
+      valid(m_taskJoint + "/task_position_valid") && std::isfinite(taskAperture);
   state.task_aperture = finiteOrZero(taskAperture);
   state.task_velocity = finiteOrZero(taskVelocity);
-  state.task_velocity_valid = std::isfinite(taskVelocity);
-  state.force_valid = valid(m_taskJoint + "/force_valid");
-  state.force = finiteOrZero(value(m_taskJoint + "/effort"));
+  state.task_velocity_valid = state.task_aperture_valid && std::isfinite(taskVelocity);
+  const double physicalPosition = value(m_mechanismJoint + "/position");
+  const double physicalVelocity = value(m_mechanismJoint + "/velocity");
+  // RG adapters can derive the URDF joint angle from valid aperture even when
+  // raw angular feedback is unavailable. Keep that supported geometry path;
+  // raw mechanism validity below still describes only the raw observation.
+  const bool rgGeometry = m_model == "rg2" || m_model == "rg6" || m_model == "rg2ft";
+  state.physical_position_valid = state.task_aperture_valid &&
+      (rgGeometry || valid(m_mechanismJoint + "/position_valid")) && std::isfinite(physicalPosition);
+  state.physical_velocity_valid = state.physical_position_valid &&
+      (rgGeometry || valid(m_mechanismJoint + "/velocity_valid")) && std::isfinite(physicalVelocity);
+  state.physical_position = finiteOrZero(physicalPosition);
+  state.physical_velocity = finiteOrZero(physicalVelocity);
+  const double force = value(m_taskJoint + "/effort");
+  state.force_valid = sampleAvailable && valid(m_taskJoint + "/force_valid") &&
+      std::isfinite(force);
+  state.force = finiteOrZero(force);
   state.busy = valid(m_taskJoint + "/busy");
   state.grip_detected = valid(m_taskJoint + "/grip_detected");
-  state.safety_status_valid = valid(m_taskJoint + "/safety_status_valid");
+  state.safety_status_valid = sampleAvailable && valid(m_taskJoint + "/safety_status_valid");
   state.safety_1_pushed = valid(m_taskJoint + "/safety_1_pushed");
   state.safety_1_triggered = valid(m_taskJoint + "/safety_1_triggered");
   state.safety_2_pushed = valid(m_taskJoint + "/safety_2_pushed");
@@ -258,12 +292,14 @@ GripperStateBroadcaster::update(const rclcpp::Time &i_time,
   const std::string measuredVelocity = m_mechanismDimension == "linear"
                                            ? "measured_velocity"
                                            : "measured_angular_velocity";
-  state.mechanism_position_valid = valid(m_mechanismJoint + "/position_valid");
-  state.mechanism_velocity_valid = valid(m_mechanismJoint + "/velocity_valid");
-  state.mechanism_position =
-      finiteOrZero(value(m_mechanismJoint + "/" + measuredPosition));
-  state.mechanism_velocity =
-      finiteOrZero(value(m_mechanismJoint + "/" + measuredVelocity));
+  const double mechanismPosition = value(m_mechanismJoint + "/" + measuredPosition);
+  const double mechanismVelocity = value(m_mechanismJoint + "/" + measuredVelocity);
+  state.mechanism_position_valid = sampleAvailable &&
+      valid(m_mechanismJoint + "/position_valid") && std::isfinite(mechanismPosition);
+  state.mechanism_velocity_valid = state.mechanism_position_valid &&
+      valid(m_mechanismJoint + "/velocity_valid") && std::isfinite(mechanismVelocity);
+  state.mechanism_position = finiteOrZero(mechanismPosition);
+  state.mechanism_velocity = finiteOrZero(mechanismVelocity);
 
   const double mode = value(m_taskJoint + "/active_mode");
   const bool faulted = valid(m_taskJoint + "/faulted");
@@ -296,16 +332,11 @@ GripperStateBroadcaster::update(const rclcpp::Time &i_time,
   state.realtime_force_control_available =
       value(m_taskJoint + "/realtime_force_control_available") > 0.5;
   state.fault_message = faultMessage(state.fault_code);
-  state.successful_cycles = static_cast<uint64_t>(
-      std::max(0.0, value(m_taskJoint + "/successful_cycles")));
-  state.failed_cycles = static_cast<uint64_t>(
-      std::max(0.0, value(m_taskJoint + "/failed_cycles")));
-  state.missed_deadlines = static_cast<uint64_t>(
-      std::max(0.0, value(m_taskJoint + "/missed_deadlines")));
-  state.watchdog_stops = static_cast<uint64_t>(
-      std::max(0.0, value(m_taskJoint + "/watchdog_stops")));
-  state.reconnects =
-      static_cast<uint64_t>(std::max(0.0, value(m_taskJoint + "/reconnects")));
+  state.successful_cycles = counterOrZero(value(m_taskJoint + "/successful_cycles"));
+  state.failed_cycles = counterOrZero(value(m_taskJoint + "/failed_cycles"));
+  state.missed_deadlines = counterOrZero(value(m_taskJoint + "/missed_deadlines"));
+  state.watchdog_stops = counterOrZero(value(m_taskJoint + "/watchdog_stops"));
+  state.reconnects = counterOrZero(value(m_taskJoint + "/reconnects"));
   state.last_cycle_duration =
       finiteOrZero(value(m_taskJoint + "/last_cycle_duration"));
 
@@ -343,6 +374,40 @@ GripperStateBroadcaster::update(const rclcpp::Time &i_time,
   state.firmware.assign(identity.data.data(), identity.size);
   m_diagnosticBox.try_set(diagnostic);
 
+  if (m_contactPublisher && m_contactPublisher->trylock()) {
+    using Spans = onrobot_gripper_msgs::msg::ContactSpans;
+    auto &spans = m_contactPublisher->msg_;
+    spans.header = state.header;
+    spans.sample_sequence = state.sample_sequence;
+    spans.received_time = state.received_time;
+    spans.sample_age = state.sample_age;
+    const bool parallel = m_model == "2fg7" || m_model == "2fg14" || m_model == "rg2" || m_model == "rg6" || m_model == "rg2ft";
+    const bool primarySampleAvailable = sampleAvailable;
+    spans.external_span_valid = parallel && primarySampleAvailable &&
+        state.task_aperture_valid && std::isfinite(taskAperture) && !faulted;
+    spans.external_span = spans.external_span_valid ? state.task_aperture : 0.0;
+    // Explicit backend provenance, not the configured planning-map label.
+    // Older/fake backends without this interface remain SOURCE_UNKNOWN.
+    const double declaredSource = value(m_taskJoint + "/contact_span_source");
+    const auto source = declaredSource == Spans::SOURCE_DEVICE_COMPENSATED
+        ? Spans::SOURCE_DEVICE_COMPENSATED
+        : declaredSource == Spans::SOURCE_DECLARATIVE ? Spans::SOURCE_DECLARATIVE
+                                                     : Spans::SOURCE_UNKNOWN;
+    spans.external_span_source = spans.external_span_valid ? source : Spans::SOURCE_UNKNOWN;
+    const double inner = value(m_taskJoint + "/internal_span");
+    spans.internal_span_valid = parallel && primarySampleAvailable && valid(m_taskJoint + "/internal_span_valid") &&
+        std::isfinite(inner) && !faulted;
+    spans.internal_span = spans.internal_span_valid ? inner : 0.0;
+    spans.internal_span_source = spans.internal_span_valid
+        ? source : Spans::SOURCE_UNKNOWN;
+    const double lower = value(m_taskJoint + "/minimum_internal_span");
+    const double upper = value(m_taskJoint + "/maximum_internal_span");
+    spans.internal_limits_valid = parallel && valid(m_taskJoint + "/internal_limits_valid") &&
+        std::isfinite(lower) && std::isfinite(upper) && lower < upper && !faulted;
+    spans.minimum_internal_span = spans.internal_limits_valid ? lower : 0.0;
+    spans.maximum_internal_span = spans.internal_limits_valid ? upper : 0.0;
+    m_contactPublisher->unlockAndPublish();
+  }
   m_realtimePublisher->unlockAndPublish();
   m_lastPublish = i_time;
   return controller_interface::return_type::OK;
@@ -487,7 +552,15 @@ std::vector<std::string> GripperStateBroadcaster::requestedInterfaces() const {
                                            ? "measured_velocity"
                                            : "measured_angular_velocity";
   std::vector<std::string> interfaces{
+      mechanism + "/position",
+      mechanism + "/velocity",
       task + "/position",
+      task + "/contact_span_source",
+      task + "/internal_span",
+      task + "/internal_span_valid",
+      task + "/internal_limits_valid",
+      task + "/minimum_internal_span",
+      task + "/maximum_internal_span",
       task + "/velocity",
       task + "/effort",
       task + "/task_position_valid",
@@ -516,7 +589,7 @@ std::vector<std::string> GripperStateBroadcaster::requestedInterfaces() const {
   for (const char *name : onrobot_gripper_msgs::kDiagnosticInterfaceNames) {
     interfaces.push_back(task + "/" + name);
   }
-  if (m_model == "rg2" || m_model == "rg6") {
+  if (m_model == "rg2" || m_model == "rg6" || m_model == "rg2ft") {
     interfaces.insert(interfaces.end(),
                       {task + "/safety_status_valid", task + "/safety_1_pushed",
                        task + "/safety_1_triggered", task + "/safety_2_pushed",

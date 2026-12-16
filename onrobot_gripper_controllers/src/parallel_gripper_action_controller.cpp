@@ -1,7 +1,9 @@
 #include "onrobot_gripper_controllers/parallel_gripper_action_controller.hpp"
+#include "retained_goal_action_server.hpp"
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -19,6 +21,8 @@ namespace {
 constexpr char kStopCommandSequence[] = "stop_command_sequence";
 constexpr char kConventionalCommandSequence[] = "conventional_command_sequence";
 constexpr char kConventionalSpeedPercent[] = "conventional_speed_percent";
+constexpr char kGripDirection[] = "conventional_grip_direction";
+constexpr char kInternalSpan[] = "internal_span";
 constexpr char kModel[] = "model";
 constexpr char kConventionalPowerValid[] = "diagnostic_conventional_power_valid";
 constexpr char kMaximumForce[] = "diagnostic_maximum_force";
@@ -31,6 +35,7 @@ constexpr double kMaximumProcessStateAgeSeconds = 0.5;
 constexpr double kMaximumDiagnosticAgeSeconds = 3.0;
 
 constexpr std::uint64_t kMaximumExactStopToken = 9007199254740991ULL;
+constexpr auto kDeactivationRetryBudget = std::chrono::milliseconds(1);
 
 bool is_valid_stop_token(const double value) {
   return std::isfinite(value) && value >= 1.0 &&
@@ -98,6 +103,18 @@ controller_interface::CallbackReturn ParallelGripperActionController::on_init() 
     node->declare_parameter<bool>("conventional_speed_control", false);
     node->declare_parameter<int>(kConventionalSpeedPercent, 50);
     node->declare_parameter<std::string>(kModel, "");
+    rcl_interfaces::msg::ParameterDescriptor fixed;
+    fixed.read_only = true;
+    node->declare_parameter<bool>("directional_control", false, fixed);
+    node->declare_parameter<bool>("validate_conventional_limits", false, fixed);
+    node->declare_parameter<std::string>("grip_direction", "external", fixed);
+    rcl_jump_threshold_t clock_jump{};
+    clock_jump.on_clock_change = true;
+    clock_jump.min_backward.nanoseconds = -1;
+    clock_jump_handler_ = node->get_clock()->create_jump_callback(
+        [this] { ++clock_sequence_; },
+        [this](const rcl_time_jump_t &) { ++clock_sequence_; },
+        clock_jump);
   } catch (const std::exception &error) {
     RCLCPP_ERROR(get_node()->get_logger(),
                  "Conventional speed controller initialization failed: %s",
@@ -114,9 +131,27 @@ ParallelGripperActionController::on_configure(
       on_configure(previous_state);
   if (result != controller_interface::CallbackReturn::SUCCESS) return result;
   auto node = get_node();
+  directional_control_ = node->get_parameter("directional_control").as_bool();
+  const auto direction = node->get_parameter("grip_direction").as_string();
+  internal_grip_ = direction == "internal";
+  if ((direction != "external" && direction != "internal") ||
+      (internal_grip_ && !directional_control_) ||
+      (directional_control_ && !model_from_name(node->get_parameter(kModel).as_string()))) {
+    RCLCPP_ERROR(node->get_logger(),
+                 "Internal grip requires explicit 2FG directional control and a contact map");
+    return controller_interface::CallbackReturn::ERROR;
+  }
   conventional_speed_control_enabled_ =
       node->get_parameter("conventional_speed_control").as_bool();
+  validate_conventional_limits_ = node->get_parameter("validate_conventional_limits").as_bool();
+  const auto selected_model = node->get_parameter(kModel).as_string();
+  conventional_rg_ = selected_model == "rg2" || selected_model == "rg6";
+  if (validate_conventional_limits_ && ((!conventional_speed_control_enabled_ && !conventional_rg_) || internal_grip_)) {
+    RCLCPP_ERROR(node->get_logger(), "Conventional limit validation requires a supported external parallel model");
+    return controller_interface::CallbackReturn::ERROR;
+  }
   conventional_velocity_model_.reset();
+  grip_direction_interface_.reset();
   if (conventional_speed_control_enabled_) {
     conventional_velocity_model_ = model_from_name(
         node->get_parameter(kModel).as_string());
@@ -160,6 +195,10 @@ ParallelGripperActionController::on_configure(
   speed_parameter_post_callback_ = node->add_post_set_parameters_callback(
       std::bind(&ParallelGripperActionController::commit_speed_parameters, this,
                 std::placeholders::_1));
+  {
+    std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+    create_stop_service();
+  }
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
@@ -170,6 +209,10 @@ ParallelGripperActionController::command_interface_configuration() const {
   configuration.names.push_back(params_.joint + "/" + kStopCommandSequence);
   configuration.names.push_back(params_.joint + "/" +
                                  kConventionalCommandSequence);
+  if (directional_control_) {
+    configuration.names.push_back(params_.joint + "/" + kGripDirection);
+    configuration.names.push_back(params_.joint + "/" + kInternalSpan);
+  }
   if (conventional_speed_control_enabled_) {
     configuration.names.push_back(params_.joint + "/" + kConventionalSpeedPercent);
   }
@@ -187,6 +230,24 @@ ParallelGripperActionController::state_interface_configuration() const {
       configuration.names.push_back(params_.joint + "/" + name);
     }
   }
+  if (validate_conventional_limits_ && conventional_rg_) {
+    for (const auto name : {kMaximumForce, kDefaultForce, kSampleAge})
+      configuration.names.push_back(params_.joint + "/" + name);
+  }
+  if (validate_conventional_limits_) {
+    for (const auto name : {"minimum_task_aperture", "maximum_task_aperture", "task_position_valid",
+                            "reconnects", "fault_recovery_command_sequence_ack"})
+      configuration.names.push_back(params_.joint + "/" + name);
+  }
+  if (internal_grip_) {
+    for (const auto name : {kInternalSpan, "internal_span_valid", "internal_limits_valid",
+                           "minimum_internal_span", "maximum_internal_span", kSampleAge,
+                           "reconnects", "fault_recovery_command_sequence_ack"}) {
+      const auto full_name = params_.joint + "/" + name;
+      if (std::find(configuration.names.begin(), configuration.names.end(), full_name) == configuration.names.end())
+        configuration.names.push_back(full_name);
+    }
+  }
   return configuration;
 }
 
@@ -198,27 +259,40 @@ controller_interface::return_type ParallelGripperActionController::update(
   if (!lifecycle_lock.owns_lock()) {
     return controller_interface::return_type::OK;
   }
+  capture_admission_state();
+  // A shared command handle may be busy for an entire manager cycle. Bound
+  // dispatch separately from backend admission, including time spent waiting
+  // for a replacement's Stop. Check before any retry can publish an old goal.
+  if (dispatch_pending_ &&
+      std::chrono::steady_clock::now() - command_phase_started_ >
+          std::chrono::seconds(2)) {
+    RCLCPP_ERROR(get_node()->get_logger(),
+                 "Conventional command dispatch timed out; action aborted");
+    abort_motion();
+  }
   if (retire_output_pending_) {
-    // Cancel only writes Stop from the executor. Retire motion outputs here,
-    // in the same thread as hardware write, without touching a newer goal's
-    // buffered command or dispatch flag.
+    // Leave the external position in place. The backend may have already
+    // retired it, and changing it could look like fresh motion.
     if (!conventional_command_interface_->get().set_value(
             std::numeric_limits<double>::quiet_NaN())) {
       request_stop();
       return issue_stop_command() ? controller_interface::return_type::OK
                                   : controller_interface::return_type::ERROR;
     }
-    if (!has_command_ && set_hold_position_if_valid()) {
-      if (!joint_position_command_interface_->get().set_value(
-              command_struct_.position_cmd_)) {
-        request_stop();
-        return issue_stop_command() ? controller_interface::return_type::OK
-                                    : controller_interface::return_type::ERROR;
-      }
+    // The separate internal span is only read with a fresh command event.
+    if (internal_grip_ && !has_command_ && set_hold_position_if_valid() &&
+        !joint_position_command_interface_->get().set_value(
+            command_struct_.position_cmd_)) {
+      request_stop();
+      return issue_stop_command() ? controller_interface::return_type::OK
+                                  : controller_interface::return_type::ERROR;
     }
     retire_output_pending_ = false;
   }
-  if (!feedback_is_finite() && !invalid_feedback_latched_) {
+  if ((!feedback_is_finite() ||
+       ((internal_grip_ || validate_conventional_limits_) && has_command_ &&
+        !goal_snapshot_is_current(goal_snapshot_))) &&
+      !invalid_feedback_latched_) {
     abort_motion();
   }
   // A replacement goal is buffered by the executor, but must not be exported
@@ -227,6 +301,12 @@ controller_interface::return_type ParallelGripperActionController::update(
   if (stop_requested_.exchange(false, std::memory_order_acq_rel)) {
     if (!issue_stop_command()) {
       request_stop();
+      // A replacement buffered behind Stop is still inside the bounded
+      // dispatch phase. No motion interface has been written for this goal.
+      if (dispatch_pending_ && stop_command_interface_ &&
+          stop_sequence_ < kMaximumExactStopToken) {
+        return controller_interface::return_type::OK;
+      }
       return controller_interface::return_type::ERROR;
     }
     return controller_interface::return_type::OK;
@@ -241,7 +321,11 @@ controller_interface::return_type ParallelGripperActionController::update(
     // Publish the target and effort before the event, in the manager update
     // thread. An executor callback must never identify last cycle's values
     // as a new goal if update() yields its lifecycle lock.
-    if (pending_conventional_velocity_snapshot_ &&
+    if ((internal_grip_ && !internal_target_valid(command_struct_.position_cmd_)) ||
+        (validate_conventional_limits_ && !conventional_target_valid(
+            command_struct_.position_cmd_, command_struct_.effort_cmd_))) {
+      abort_motion();
+    } else if (pending_conventional_velocity_snapshot_ &&
         !conventional_velocity_snapshot_is_current(
             *pending_conventional_velocity_snapshot_,
             command_struct_.position_cmd_, command_struct_.effort_cmd_)) {
@@ -250,20 +334,22 @@ controller_interface::return_type ParallelGripperActionController::update(
           "Conventional SI-velocity goal rejected before dispatch: force, "
           "calibration profile, aperture direction, or state freshness changed");
       abort_motion();
-    } else if (!joint_effort_command_interface_->get().set_value(
-            command_struct_.effort_cmd_) ||
-        !joint_position_command_interface_->get().set_value(
-            command_struct_.position_cmd_) ||
-        (conventional_speed_control_enabled_ &&
-         !conventional_speed_interface_->get().set_value(
-             static_cast<double>(pending_conventional_speed_percent_))) ||
-        !issue_conventional_command_event()) {
-      abort_motion();
-    } else {
+    } else if ((!directional_control_ || grip_direction_interface_->get().set_value(internal_grip_ ? 1.0 : 0.0)) &&
+        joint_effort_command_interface_->get().set_value(
+            command_struct_.effort_cmd_) &&
+        joint_position_command_interface_->get().set_value(
+            command_struct_.position_cmd_) &&
+        (!conventional_speed_control_enabled_ ||
+         conventional_speed_interface_->get().set_value(
+             static_cast<double>(pending_conventional_speed_percent_))) &&
+        issue_conventional_command_event()) {
       dispatch_pending_ = false;
       admission_pending_ = true;
-      admission_started_ = std::chrono::steady_clock::now();
+      command_phase_started_ = std::chrono::steady_clock::now();
     }
+    // A failed write leaves dispatch pending for the next manager cycle.
+    // Revalidate the same snapshots and rewrite the payload before retrying
+    // its event. Once published, only the admission handshake may run.
     admission_ready = false;
   } else if (!invalid_feedback_latched_ && admission_pending_) {
     const auto event =
@@ -271,20 +357,19 @@ controller_interface::return_type ParallelGripperActionController::update(
     // Hardware retains +token while busy, clears it on admission, and returns
     // -token on rejection. Do not run upstream reach/stall completion before
     // this handshake, including a goal at the already-measured position.
-    if (event && std::isnan(*event)) {
+    if ((event && *event < 0.0) ||
+        std::chrono::steady_clock::now() - command_phase_started_ >
+            std::chrono::seconds(2)) {
+      RCLCPP_ERROR(get_node()->get_logger(),
+                   "Conventional command rejected or admission timed out; "
+                   "action aborted");
+      abort_motion();
+    } else if (event && std::isnan(*event)) {
       admission_pending_ = false;
       pending_conventional_velocity_snapshot_.reset();
       last_movement_time_ = get_node()->now();
     } else {
       admission_ready = false;
-      if ((event && *event < 0.0) ||
-          std::chrono::steady_clock::now() - admission_started_ >
-              std::chrono::seconds(2)) {
-        RCLCPP_ERROR(get_node()->get_logger(),
-                     "Conventional command rejected or admission timed out; "
-                     "action aborted");
-        abort_motion();
-      }
     }
   }
   // Never interpret NaN as a stall, or rewrite the retained pre-fault target
@@ -322,6 +407,32 @@ ParallelGripperActionController::on_activate(
   action_server_ = retained_server;
   if (result != controller_interface::CallbackReturn::SUCCESS) {
     return result;
+  }
+
+  grip_direction_interface_.reset();
+  if (directional_control_) {
+    const auto direction = std::find_if(command_interfaces_.begin(), command_interfaces_.end(),
+        [&](const auto &item) { return item.get_name() == params_.joint + "/" + kGripDirection; });
+    const auto span = std::find_if(command_interfaces_.begin(), command_interfaces_.end(),
+        [&](const auto &item) { return item.get_name() == params_.joint + "/" + kInternalSpan; });
+    if (direction == command_interfaces_.end() || span == command_interfaces_.end())
+      return controller_interface::CallbackReturn::ERROR;
+    grip_direction_interface_ = *direction;
+    if (internal_grip_) {
+      for (const auto name : {kInternalSpan, "internal_span_valid", "internal_limits_valid",
+                             "minimum_internal_span", "maximum_internal_span", kSampleAge,
+                             "reconnects", "fault_recovery_command_sequence_ack"})
+        if (!has_state_interface(state_interfaces_, params_.joint, name))
+          return controller_interface::CallbackReturn::ERROR;
+      const auto observed = std::find_if(state_interfaces_.begin(), state_interfaces_.end(),
+          [&](const auto &item) { return item.get_name() == params_.joint + "/" + kInternalSpan; });
+      // Rebind only this endpoint's position semantics. External position and
+      // velocity resources remain claimed to exclude every other motion owner.
+      joint_position_command_interface_ = *span;
+      joint_position_state_interface_ = *observed;
+      (void)set_hold_position_if_valid();
+      pre_alloc_result_->state.name = {action_coordinate_name()};
+    }
   }
 
   if (conventional_speed_control_enabled_) {
@@ -429,7 +540,11 @@ ParallelGripperActionController::on_activate(
   // and OnRobot-specific cancel/preemption callbacks. All other controller
   // behavior remains inherited from the installed Jazzy controller.
   if (!action_server_) {
-    action_server_ = rclcpp_action::create_server<GripperCommandAction>(
+    const auto clock_sequence = clock_sequence_.load();
+    action_clock_sequence_ = clock_sequence + clock_sequence % 2;
+    last_stop_time_.reset();
+    stop_seen_ = false;
+    action_server_ = detail::create_retained_goal_action_server<GripperCommandAction>(
       get_node(), "~/gripper_cmd",
       std::bind(&ParallelGripperActionController::goal_with_lifecycle, this,
                 std::placeholders::_1, std::placeholders::_2),
@@ -439,6 +554,8 @@ ParallelGripperActionController::on_activate(
           &ParallelGripperActionController::accept_with_preemption_stop, this,
           std::placeholders::_1));
   }
+  capture_admission_state();
+  create_stop_service();
   action_callbacks_enabled_ = true;
   return controller_interface::CallbackReturn::SUCCESS;
 }
@@ -448,6 +565,7 @@ ParallelGripperActionController::on_deactivate(
     const rclcpp_lifecycle::State &previous_state) {
   std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
   action_callbacks_enabled_ = false;
+  admission_state_ = {};
   // There may be no further update() after this callback. Publish the Stop
   // and replace the old target with the measured hold while the command
   // interfaces are still loaned, then let the base controller release them.
@@ -458,18 +576,33 @@ ParallelGripperActionController::on_deactivate(
   // accepted-but-not-yet-dispatched identity before the hold/Stop write so
   // the hardware cannot replay it after this controller releases its claims.
   clear_conventional_command_event();
-  bool hold_written = false;
   retire_output_pending_ = false;
-  if (joint_position_command_interface_.has_value() &&
-      joint_position_state_interface_.has_value()) {
-    const auto measured_position =
-        joint_position_state_interface_->get().get_optional<double>();
-    hold_written = measured_position.has_value() &&
-                   std::isfinite(*measured_position) &&
-                   joint_position_command_interface_->get().set_value(
-                       *measured_position);
+  bool hold_pending = joint_position_command_interface_ && joint_position_state_interface_;
+  bool stop_pending = stop_command_interface_ && stop_sequence_ < kMaximumExactStopToken;
+  bool hold_written = false, stop_written = false;
+  // A loaned interface can be briefly locked. There may be no next update
+  // during a switch. Retry only the missing write and never send Stop twice.
+  const auto write_pending = [&]() {
+    if (hold_pending) {
+      const auto position = joint_position_state_interface_->get().get_optional<double>();
+      if (position) {
+        const bool valid = std::isfinite(*position);
+        hold_written = valid && joint_position_command_interface_->get().set_value(*position);
+        hold_pending = valid && !hold_written;
+      }
+    }
+    if (stop_pending && issue_stop_command()) {
+      stop_written = true;
+      stop_pending = false;
+    }
+  };
+  write_pending();
+  if (hold_pending || stop_pending) {
+    const auto deadline = std::chrono::steady_clock::now() + kDeactivationRetryBudget;
+    do {
+      write_pending();
+    } while ((hold_pending || stop_pending) && std::chrono::steady_clock::now() < deadline);
   }
-  const bool stop_written = issue_stop_command();
   if (!hold_written || !stop_written) {
     RCLCPP_ERROR(get_node()->get_logger(),
                  "Unable to hand off conventional Stop/hold during deactivation");
@@ -477,14 +610,17 @@ ParallelGripperActionController::on_deactivate(
     action_callbacks_enabled_ = true;
     return controller_interface::CallbackReturn::ERROR;
   }
+  record_stop_time();
   cancel_active_goal();
   // The executor timer delivers the terminal result outside the manager's
   // update thread. Keep the server alive; the lifecycle gate rejects goals.
   stop_command_interface_ = std::nullopt;
   conventional_command_interface_ = std::nullopt;
   conventional_speed_interface_ = std::nullopt;
+  grip_direction_interface_.reset();
   accepted_goal_speed_percent_.clear();
   pending_conventional_velocity_snapshot_.reset();
+  goal_snapshot_.reset();
   joint_effort_command_interface_.reset();
   joint_speed_command_interface_.reset();
   return parallel_gripper_action_controller::GripperActionController::
@@ -496,6 +632,7 @@ ParallelGripperActionController::on_cleanup(
     const rclcpp_lifecycle::State &previous_state) {
   std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
   action_callbacks_enabled_ = false;
+  admission_state_ = {};
   // The upstream controller creates its action server during activation but
   // does not tear that ROS entity down in cleanup. Explicitly release it (and
   // its status timer) so controller-manager unload/reload is a real lifecycle
@@ -507,12 +644,15 @@ ParallelGripperActionController::on_cleanup(
   }
   goal_handle_timer_.reset();
   action_server_.reset();
+  stop_service_.reset();
   stop_requested_.store(false, std::memory_order_release);
   clear_conventional_command_event();
   stop_command_interface_ = std::nullopt;
   conventional_command_interface_ = std::nullopt;
   conventional_speed_interface_ = std::nullopt;
   conventional_velocity_model_.reset();
+  grip_direction_interface_.reset();
+  goal_snapshot_.reset();
   accepted_goal_speed_percent_.clear();
   speed_parameter_post_callback_.reset();
   speed_parameter_callback_.reset();
@@ -530,14 +670,48 @@ rclcpp_action::GoalResponse ParallelGripperActionController::goal_with_lifecycle
     return rclcpp_action::GoalResponse::REJECT;
   }
   const auto &command = goal_handle->command;
+  const auto &stamp = command.header.stamp;
+  if (stamp.sec != 0 || stamp.nanosec != 0) {
+    if (stamp.sec < 0 || stamp.nanosec >= 1'000'000'000u) {
+      RCLCPP_WARN(get_node()->get_logger(), "Rejecting goal with an invalid timestamp");
+      return rclcpp_action::GoalResponse::REJECT;
+    }
+    const auto now = read_command_time();
+    if (!now) {
+      return rclcpp_action::GoalResponse::REJECT;
+    }
+    if (stop_seen_ && now->clock_sequence != action_clock_sequence_) {
+      RCLCPP_WARN(get_node()->get_logger(),
+                  "Restart the launch to send stamped goals after a ROS clock change and Stop");
+      return rclcpp_action::GoalResponse::REJECT;
+    }
+    const rclcpp::Time submitted_at(stamp, now->stamp.get_clock_type());
+    if (submitted_at > now->stamp) {
+      RCLCPP_WARN(get_node()->get_logger(), "Rejecting goal stamped in the future");
+      return rclcpp_action::GoalResponse::REJECT;
+    }
+    if (last_stop_time_ && submitted_at <= *last_stop_time_) {
+      RCLCPP_WARN(get_node()->get_logger(), "Rejecting goal stamped at or before Stop");
+      return rclcpp_action::GoalResponse::REJECT;
+    }
+  }
   if (command.position.size() != 1 || !std::isfinite(command.position[0]) ||
       command.effort.size() > 1 ||
       (!command.effort.empty() &&
        (!std::isfinite(command.effort[0]) || command.effort[0] < 0.0)) ||
       (!command.name.empty() &&
-       (command.name.size() != 1 || command.name[0] != params_.joint))) {
+       (command.name.size() != 1 || command.name[0] != action_coordinate_name()))) {
     RCLCPP_WARN(get_node()->get_logger(),
                 "Rejecting malformed gripper position/effort goal");
+    return rclcpp_action::GoalResponse::REJECT;
+  }
+  if (validate_conventional_limits_ && !conventional_target_valid(
+          command.position[0], command.effort.empty() ? params_.max_effort : command.effort[0])) {
+    RCLCPP_WARN(get_node()->get_logger(), "Conventional goal is outside current aperture/force limits");
+    return rclcpp_action::GoalResponse::REJECT;
+  }
+  if (internal_grip_ && !internal_target_valid(command.position[0])) {
+    RCLCPP_WARN(get_node()->get_logger(), "Internal span is outside the current valid limits");
     return rclcpp_action::GoalResponse::REJECT;
   }
   if (goal_handle->command.velocity.size() > 1 ||
@@ -560,13 +734,16 @@ rclcpp_action::GoalResponse ParallelGripperActionController::goal_with_lifecycle
     return rclcpp_action::GoalResponse::REJECT;
   }
   GoalSpeedReservation reservation;
+  if (internal_grip_ || validate_conventional_limits_) {
+    reservation.state = read_goal_snapshot();
+    if (!reservation.state) return rclcpp_action::GoalResponse::REJECT;
+  }
   std::optional<double> clamped_minimum_speed_m_s;
   reservation.speed_percent =
       conventional_speed_percent_.load(std::memory_order_acquire);
   if (!goal_handle->command.velocity.empty() &&
       goal_handle->command.velocity[0] > 0.0) {
-    const auto measured_position =
-        joint_position_state_interface_->get().get_optional<double>();
+    const auto measured_position = admission_state_.position;
     if (!measured_position.has_value() || !std::isfinite(*measured_position)) {
       RCLCPP_WARN(get_node()->get_logger(),
                   "Rejecting velocity goal because measured aperture is unavailable");
@@ -652,36 +829,29 @@ ParallelGripperActionController::cancel_with_stop(
   RealtimeGoalHandlePtr active_goal;
   rt_active_goal_.get(
       [&](const RealtimeGoalHandlePtr &goal) { active_goal = goal; });
-  if (active_goal && active_goal->gh_ == goal_handle) {
-    // The backend holds this shared handle's mutex through admission. Stop
-    // therefore linearizes before the next write or after an already-started
-    // write, never between a changed position and its retained effort. Motion
-    // values/event are retired by update(), not from this executor callback.
-    const bool stop_written = issue_stop_command();
-    has_command_ = false;
-    dispatch_pending_ = false;
-    admission_pending_ = false;
-    pending_conventional_velocity_snapshot_.reset();
-    retire_output_pending_ = true;
-    if (!stop_written) {
-      // Do not acknowledge a cancel whose Stop was not handed off. Fail the
-      // action closed and retry Stop in update without waiting in this callback.
-      request_stop();
-      active_goal->setAborted(invalid_feedback_result_);
-      retiring_goal_ = active_goal;
-      rt_active_goal_.set([](RealtimeGoalHandlePtr &stored) { stored.reset(); });
-      RCLCPP_ERROR(get_node()->get_logger(),
-                   "Cancel Stop handoff busy; action aborted and Stop retry queued");
-      return rclcpp_action::CancelResponse::REJECT;
-    }
-    RCLCPP_INFO(get_node()->get_logger(),
-                "Canceling active action goal and issuing device Stop.");
-    active_goal->setCanceled(std::make_shared<GripperCommandAction::Result>());
-    retiring_goal_ = active_goal;
-    rt_active_goal_.set([](RealtimeGoalHandlePtr &stored_value) {
-      stored_value = RealtimeGoalHandlePtr();
-    });
+  if (!active_goal || active_goal->gh_ != goal_handle) {
+    // Retirement may have queued a terminal outcome before the monitor flushes.
+    // Accepting cancel now would change the ROS goal to CANCELING without a
+    // matching active goal to finish it, or could affect a replacement goal.
+    return rclcpp_action::CancelResponse::REJECT;
   }
+  if (!interrupt_motion()) {
+    // Do not acknowledge a cancel whose Stop was not handed off. Fail the
+    // action closed and retry Stop in update without waiting in this callback.
+    active_goal->setAborted(invalid_feedback_result_);
+    retiring_goal_ = active_goal;
+    rt_active_goal_.set([](RealtimeGoalHandlePtr &stored) { stored.reset(); });
+    RCLCPP_ERROR(get_node()->get_logger(),
+                 "Cancel Stop handoff busy; action aborted and Stop retry queued");
+    return rclcpp_action::CancelResponse::REJECT;
+  }
+  RCLCPP_INFO(get_node()->get_logger(),
+              "Canceling active action goal and issuing device Stop.");
+  active_goal->setCanceled(std::make_shared<GripperCommandAction::Result>());
+  retiring_goal_ = active_goal;
+  rt_active_goal_.set([](RealtimeGoalHandlePtr &stored_value) {
+    stored_value = RealtimeGoalHandlePtr();
+  });
   return rclcpp_action::CancelResponse::ACCEPT;
 }
 
@@ -707,6 +877,20 @@ void ParallelGripperActionController::accept_with_preemption_stop(
     goal_handle->abort(result);
     return;
   }
+  // Reject an old reservation before it can preempt the current goal. The
+  // same snapshot is checked again in update before any motion is exported.
+  if ((internal_grip_ || validate_conventional_limits_) &&
+      !goal_snapshot_is_current(reservation.state)) {
+    goal_handle->abort(invalid_feedback_result_);
+    return;
+  }
+  const auto &accepted_command = goal_handle->get_goal()->command;
+  if (validate_conventional_limits_ && !conventional_target_valid(
+          accepted_command.position[0], accepted_command.effort.empty() ?
+              params_.max_effort : accepted_command.effort[0])) {
+    goal_handle->abort(invalid_feedback_result_);
+    return;
+  }
   if (retiring_goal_) {
     retiring_goal_->runNonRealtime();
     retiring_goal_.reset();
@@ -714,16 +898,27 @@ void ParallelGripperActionController::accept_with_preemption_stop(
   RealtimeGoalHandlePtr active_goal;
   rt_active_goal_.get(std::function<void(const RealtimeGoalHandlePtr &)>(
       [&](const RealtimeGoalHandlePtr &goal) { active_goal = goal; }));
-  if (active_goal) {
-    if (!issue_stop_command()) {
-      request_stop();
+  // Action success can precede physical standstill by the goal tolerance.
+  // Stop the previous motion before a new goal, even after its action ended.
+  if ((active_goal || has_command_) && !issue_stop_command()) {
+    request_stop();
+    // A completed action has no client left to preempt. If hardware owns the
+    // Stop handle for this cycle, update() sends Stop before it can dispatch
+    // the new goal, then waits for hardware to consume it.
+    const bool completed_command =
+        has_command_ && !dispatch_pending_ && !admission_pending_ &&
+        (!active_goal || (active_goal->gh_ && !active_goal->gh_->is_active()));
+    if (!completed_command || !stop_command_interface_ ||
+        stop_sequence_ >= kMaximumExactStopToken) {
       has_command_ = false;
       dispatch_pending_ = false;
       admission_pending_ = false;
       pending_conventional_velocity_snapshot_.reset();
       retire_output_pending_ = true;
-      active_goal->setAborted(invalid_feedback_result_);
-      retiring_goal_ = active_goal;
+      if (active_goal) {
+        active_goal->setAborted(invalid_feedback_result_);
+        retiring_goal_ = active_goal;
+      }
       rt_active_goal_.set([](RealtimeGoalHandlePtr &stored) { stored.reset(); });
       goal_handle->abort(invalid_feedback_result_);
       RCLCPP_ERROR(get_node()->get_logger(),
@@ -735,8 +930,10 @@ void ParallelGripperActionController::accept_with_preemption_stop(
   has_command_ = true;
   pending_conventional_speed_percent_ = reservation.speed_percent;
   pending_conventional_velocity_snapshot_ = reservation.si_velocity;
+  goal_snapshot_ = reservation.state;
   invalid_feedback_latched_ = false;
   dispatch_pending_ = true;
+  command_phase_started_ = std::chrono::steady_clock::now();
   admission_pending_ = false;
 }
 
@@ -874,22 +1071,123 @@ bool ParallelGripperActionController::issue_conventional_command_event() {
   if (!conventional_command_interface_.has_value()) {
     return false;
   }
-  ++conventional_command_sequence_;
-  if (conventional_command_sequence_ == 0 ||
-      conventional_command_sequence_ > kMaximumExactStopToken) {
-    conventional_command_sequence_ = 1;
-  }
-  return conventional_command_interface_->get().set_value(
-      static_cast<double>(conventional_command_sequence_));
+  const auto sequence = conventional_command_sequence_ >= kMaximumExactStopToken
+                            ? 1 : conventional_command_sequence_ + 1;
+  if (!conventional_command_interface_->get().set_value(
+          static_cast<double>(sequence))) return false;
+  conventional_command_sequence_ = sequence;
+  return true;
+}
+
+void ParallelGripperActionController::capture_admission_state() {
+  admission_state_ = {};
+  auto &state = admission_state_;
+  if (joint_position_state_interface_)
+    state.position = joint_position_state_interface_->get().get_optional<double>();
+  if (joint_velocity_state_interface_)
+    state.velocity = joint_velocity_state_interface_->get().get_optional<double>();
+  const auto read = [&](std::string_view name) {
+    return state_value(state_interfaces_, params_.joint, name);
+  };
+  state.minimum = read(internal_grip_ ? "minimum_internal_span" : "minimum_task_aperture");
+  state.maximum = read(internal_grip_ ? "maximum_internal_span" : "maximum_task_aperture");
+  state.position_valid = read(internal_grip_ ? "internal_span_valid" : "task_position_valid");
+  state.internal_limits_valid = read("internal_limits_valid");
+  state.sample_age = read(kSampleAge);
+  state.diagnostic_age = read(kDiagnosticAge);
+  state.reconnects = read("reconnects");
+  state.recovery_ack = read("fault_recovery_command_sequence_ack");
+  state.power_valid = read(kConventionalPowerValid);
+  state.maximum_force = read(kMaximumForce);
+  state.default_force = read(kDefaultForce);
+  state.velocity_calibration = read(kVelocityCalibration);
+  state.velocity_calibration_valid = read(kVelocityCalibrationValid);
+  state.sampled_at = std::chrono::steady_clock::now();
+}
+
+double ParallelGripperActionController::admission_state_elapsed_s() const {
+  return std::chrono::duration<double>(
+      std::chrono::steady_clock::now() - admission_state_.sampled_at).count();
 }
 
 bool ParallelGripperActionController::feedback_is_finite() const {
-  if (!joint_position_state_interface_ || !joint_velocity_state_interface_) {
+  const auto elapsed = admission_state_elapsed_s();
+  if (admission_state_.sampled_at == std::chrono::steady_clock::time_point{} ||
+      elapsed < 0.0 || elapsed > kMaximumProcessStateAgeSeconds) return false;
+  const auto position = admission_state_.position;
+  const auto velocity = admission_state_.velocity;
+  if (!(position && velocity && std::isfinite(*position) && std::isfinite(*velocity)))
     return false;
+  if (internal_grip_ || (validate_conventional_limits_ && has_command_)) {
+    const auto valid = admission_state_.position_valid;
+    const auto limits = admission_state_.internal_limits_valid;
+    const auto age = admission_state_.sample_age;
+    return valid && *valid == 1 && (!internal_grip_ || (limits && *limits == 1)) &&
+           age && std::isfinite(*age) && *age >= 0 &&
+           *age + elapsed <= kMaximumProcessStateAgeSeconds;
   }
-  const auto position = joint_position_state_interface_->get().get_optional<double>();
-  const auto velocity = joint_velocity_state_interface_->get().get_optional<double>();
-  return position && velocity && std::isfinite(*position) && std::isfinite(*velocity);
+  return true;
+}
+
+bool ParallelGripperActionController::conventional_target_valid(double target, double force) const {
+  const auto minimum = admission_state_.minimum;
+  const auto maximum = admission_state_.maximum;
+  const auto valid = admission_state_.position_valid;
+  double maximum_force = 0., default_force = 0.;
+  onrobot::ConventionalVelocityCalibration calibration{};
+  if (!feedback_is_finite() || !minimum || !maximum || !valid || *valid != 1 ||
+      !std::isfinite(*minimum) || !std::isfinite(*maximum) || *minimum >= *maximum ||
+      !std::isfinite(target) || target < *minimum - 1e-12 || target > *maximum + 1e-12 ||
+      !std::isfinite(force) || force < 0) return false;
+  if (conventional_rg_) {
+    const auto ceiling = admission_state_.maximum_force;
+    const auto fallback = admission_state_.default_force;
+    const auto age = admission_state_.sample_age;
+    if (!ceiling || !fallback || !age || !std::isfinite(*ceiling) || !std::isfinite(*fallback) ||
+        !std::isfinite(*age) || *age < 0 || *age + admission_state_elapsed_s() > kMaximumProcessStateAgeSeconds ||
+        *fallback <= 0 || *fallback > *ceiling) return false;
+    const double effective = force == 0 ? *fallback : force;
+    return effective > 0 && effective <= *ceiling;
+  }
+  if (!read_conventional_velocity_context(maximum_force, default_force, calibration)) return false;
+  const auto effective_force = force == 0 ? default_force : force;
+  return effective_force >= onrobot::minimumConventionalForceN(*conventional_velocity_model_) &&
+         effective_force <= maximum_force;
+}
+
+bool ParallelGripperActionController::internal_target_valid(double target) const {
+  const auto minimum = admission_state_.minimum;
+  const auto maximum = admission_state_.maximum;
+  return feedback_is_finite() && minimum && maximum && std::isfinite(*minimum) &&
+         std::isfinite(*maximum) && *minimum >= 0 && *minimum < *maximum &&
+         std::isfinite(target) && target >= *minimum && target <= *maximum;
+}
+
+std::string ParallelGripperActionController::action_coordinate_name() const {
+  return internal_grip_ ? params_.joint + "/" + kInternalSpan : params_.joint;
+}
+
+std::optional<ParallelGripperActionController::GoalStateSnapshot>
+ParallelGripperActionController::read_goal_snapshot() const {
+  const auto minimum = admission_state_.minimum;
+  const auto maximum = admission_state_.maximum;
+  const auto reconnects = admission_state_.reconnects;
+  const auto recovery = admission_state_.recovery_ack;
+  if (!minimum || !maximum || !reconnects || !recovery ||
+      !std::isfinite(*minimum) || !std::isfinite(*maximum) ||
+      !std::isfinite(*reconnects) || !std::isfinite(*recovery) ||
+      *minimum < 0 || *maximum <= *minimum || *reconnects < 0 || *recovery < 0)
+    return std::nullopt;
+  return GoalStateSnapshot{*minimum, *maximum, *reconnects, *recovery};
+}
+
+bool ParallelGripperActionController::goal_snapshot_is_current(
+    const std::optional<GoalStateSnapshot> &snapshot) const {
+  const auto current = read_goal_snapshot();
+  return current && snapshot && current->minimum == snapshot->minimum &&
+         current->maximum == snapshot->maximum &&
+         current->reconnects == snapshot->reconnects &&
+         current->recovery_ack == snapshot->recovery_ack;
 }
 
 bool ParallelGripperActionController::read_conventional_velocity_context(
@@ -898,20 +1196,14 @@ bool ParallelGripperActionController::read_conventional_velocity_context(
   if (!conventional_speed_control_enabled_ || !conventional_velocity_model_) {
     return false;
   }
-  const auto power_valid = state_value(state_interfaces_, params_.joint,
-                                       kConventionalPowerValid);
-  const auto maximum_force =
-      state_value(state_interfaces_, params_.joint, kMaximumForce);
-  const auto profile_value =
-      state_value(state_interfaces_, params_.joint, kVelocityCalibration);
-  const auto profile_valid =
-      state_value(state_interfaces_, params_.joint, kVelocityCalibrationValid);
-  const auto configured_default =
-      state_value(state_interfaces_, params_.joint, kDefaultForce);
-  const auto diagnostic_age =
-      state_value(state_interfaces_, params_.joint, kDiagnosticAge);
-  const auto sample_age =
-      state_value(state_interfaces_, params_.joint, kSampleAge);
+  const auto power_valid = admission_state_.power_valid;
+  const auto maximum_force = admission_state_.maximum_force;
+  const auto profile_value = admission_state_.velocity_calibration;
+  const auto profile_valid = admission_state_.velocity_calibration_valid;
+  const auto configured_default = admission_state_.default_force;
+  const auto diagnostic_age = admission_state_.diagnostic_age;
+  const auto sample_age = admission_state_.sample_age;
+  const auto elapsed = admission_state_elapsed_s();
   if (!power_valid || !maximum_force || !profile_value || !profile_valid ||
       !configured_default || !diagnostic_age || !sample_age ||
       !std::isfinite(*power_valid) || *power_valid < 0.5 ||
@@ -920,9 +1212,9 @@ bool ParallelGripperActionController::read_conventional_velocity_context(
       !std::isfinite(*profile_valid) || *profile_valid < 0.5 ||
       !std::isfinite(*configured_default) || *configured_default <= 0.0 ||
       !std::isfinite(*diagnostic_age) || *diagnostic_age < 0.0 ||
-      *diagnostic_age > kMaximumDiagnosticAgeSeconds ||
+      *diagnostic_age + elapsed > kMaximumDiagnosticAgeSeconds ||
       !std::isfinite(*sample_age) || *sample_age < 0.0 ||
-      *sample_age > kMaximumProcessStateAgeSeconds) {
+      *sample_age + elapsed > kMaximumProcessStateAgeSeconds) {
     return false;
   }
 
@@ -968,8 +1260,7 @@ conventional_velocity_snapshot_is_current(
       std::abs(default_force_n - snapshot.default_force_n) > tolerance) {
     return false;
   }
-  const auto measured_position =
-      joint_position_state_interface_->get().get_optional<double>();
+  const auto measured_position = admission_state_.position;
   if (!measured_position || !std::isfinite(*measured_position)) {
     return false;
   }
@@ -1028,6 +1319,71 @@ void ParallelGripperActionController::request_stop() {
   stop_requested_.store(true, std::memory_order_release);
 }
 
+std::optional<ParallelGripperActionController::CommandTime>
+ParallelGripperActionController::read_command_time() const {
+  // An odd sequence means a clock jump is in progress. Match the timestamp
+  // to its clock sequence without waiting for the clock callback.
+  const auto sequence = clock_sequence_.load();
+  const auto now = get_node()->now();
+  if (sequence % 2 != 0 || sequence != clock_sequence_.load()) {
+    return std::nullopt;
+  }
+  return CommandTime{now, sequence};
+}
+
+void ParallelGripperActionController::record_stop_time() {
+  stop_seen_ = true;
+  const auto now = read_command_time();
+  // A rewind or clock source change can make earlier stamps valid again.
+  // Keep the cutoff in the retained action server's original clock sequence.
+  if (now && now->clock_sequence == action_clock_sequence_ &&
+      (!last_stop_time_ || *last_stop_time_ < now->stamp)) {
+    last_stop_time_ = now->stamp;
+  }
+}
+
+void ParallelGripperActionController::create_stop_service() {
+  using Stop = std_srvs::srv::Trigger;
+  // Give each activation its own request queue. A callback already taken
+  // from the previous service instance must also be retired.
+  stop_service_.reset();
+  const auto generation = ++stop_service_generation_;
+  stop_service_ = get_node()->create_service<Stop>("~/stop",
+      [this, generation](const std::shared_ptr<Stop::Request>,
+                         std::shared_ptr<Stop::Response> reply) {
+        std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+        if (generation != stop_service_generation_) {
+          reply->message = "Stop request belongs to a previous controller activation";
+          return;
+        }
+        if (!action_callbacks_enabled_) {
+          reply->message = "Conventional controller is inactive";
+          return;
+        }
+        // Fence both queued action requests and goals already admitted whose
+        // accepted callback has yet to run.
+        accepted_goal_speed_percent_.clear();
+        reply->success = interrupt_motion();
+        record_stop_time();
+        cancel_active_goal();
+        reply->message = reply->success ? "Stop submitted. Check standstill."
+                                        : "Stop handoff busy. Stop queued for the next update.";
+      });
+}
+
+bool ParallelGripperActionController::interrupt_motion() {
+  // Only the Stop handle is shared with executor callbacks. update() retires
+  // the command event on the manager thread.
+  const bool submitted = issue_stop_command();
+  has_command_ = false;
+  dispatch_pending_ = false;
+  admission_pending_ = false;
+  pending_conventional_velocity_snapshot_.reset();
+  retire_output_pending_ = true;
+  if (!submitted) request_stop();
+  return submitted;
+}
+
 bool ParallelGripperActionController::issue_stop_command() {
   if (!stop_command_interface_.has_value()) {
     return false;
@@ -1038,9 +1394,12 @@ bool ParallelGripperActionController::issue_stop_command() {
   if (stop_sequence_ >= kMaximumExactStopToken) {
     return false;
   }
-  const auto token = ++stop_sequence_;
-  return stop_command_interface_->get().set_value(
-      static_cast<double>(token));
+  const auto token = stop_sequence_ + 1;
+  if (!stop_command_interface_->get().set_value(static_cast<double>(token))) {
+    return false;
+  }
+  stop_sequence_ = token;
+  return true;
 }
 
 } // namespace onrobot_gripper_controllers

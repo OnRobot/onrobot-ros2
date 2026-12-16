@@ -1,5 +1,31 @@
 <?xml version="1.0"?>
+<class_libraries>
+<library path="onrobot_three_finger_isaac_system">
+  <class name="onrobot_gripper_hardware/OnRobotThreeFingerIsaacSystem"
+         type="onrobot_gripper_hardware::OnRobotThreeFingerIsaacSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Move-only Isaac adapter for OnRobot 3FG15 and 3FG25 evaluation.</description>
+  </class>
+</library>
 <library path="onrobot_gripper_hardware">
+<class name="onrobot_gripper_hardware/OnRobotVgp20System" type="onrobot_gripper_hardware::OnRobotVgp20System" base_class_type="hardware_interface::SystemInterface">
+    <description>VGP20 four-channel vacuum GPIO control over Compute Box TCP.</description>
+  </class>
+  <class name="onrobot_gripper_hardware/OnRobotVacuumSystem"
+         type="onrobot_gripper_hardware::OnRobotVacuumSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>VG10/VGC10 vacuum channels with typed feedback and one communication worker.</description>
+  </class>
+  <class name="onrobot_gripper_hardware/OnRobotIsaacConventionalSystem"
+         type="onrobot_gripper_hardware::OnRobotIsaacConventionalSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Conventional Isaac gripper control with measured aperture and physical joint feedback.</description>
+  </class>
+  <class name="onrobot_gripper_hardware/OnRobotThreeFingerFakeSystem"
+         type="onrobot_gripper_hardware::OnRobotThreeFingerFakeSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Unloaded external-diameter motion for 3FG25 evaluation without hardware.</description>
+  </class>
   <class
     name="onrobot_gripper_hardware/OnRobotIsaacSystem"
     type="onrobot_gripper_hardware::OnRobotIsaacSystem"
@@ -41,3 +67,4 @@
     </description>
   </class>
 </library>
+</class_libraries>

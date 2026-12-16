@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="onrobot_rg6_base.xacro"/>
 
     <!-- ================= Xacro arguments ================= -->
 
@@ -10,19 +11,21 @@
       <!-- outwards or inwards -->
       <xacro:arg name="fingertip_orientation" default="inwards"/>
 
-  <xacro:macro name="onrobot_rg6" params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0'">
+  <xacro:macro name="onrobot_rg6" params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' fingertip_material:=$(arg fingertip_material) fingertip_orientation:=$(arg fingertip_orientation) use_standard_fingertips:=$(arg use_standard_fingertips) robot_side_qc:='$(arg robot_side_qc)'">
+    <xacro:property name="fingertip_orientation" lazy_eval="false" value="${dict(inward='inwards', inwards='inwards', outward='outwards', outwards='outwards')[fingertip_orientation]}"/>
+    <xacro:property name="fingertip_material" lazy_eval="false" value="${dict([('standard','standard'), ('x','x'), ('50_standard','50_standard'), ('50_x','50_x'), ('100_standard','100_standard'), ('100_x','100_x')])[fingertip_material]}"/>
     <xacro:if value="${parent != ''}">
       <joint name="${prefix}mount_joint" type="fixed"><parent link="${parent}"/><child link="${prefix}base_link"/><origin xyz="${origin_xyz}" rpy="${origin_rpy}"/></joint>
     </xacro:if>
       <!-- ================= Fingertip orientation ================= -->
 
-      <xacro:if value="${'$(arg fingertip_orientation)' == 'inwards'}">
+      <xacro:if value="${fingertip_orientation == 'inwards'}">
         <xacro:property name="fingertip_joint_rpy" value="-${pi / 2} 0 0"/>
         <xacro:property name="fingertip_vis_xyz" value="0 0 0"/>
         <xacro:property name="fingertip_collision_z_offset" value="0"/>
       </xacro:if>
 
-      <xacro:unless value="${'$(arg fingertip_orientation)' == 'inwards'}">
+      <xacro:unless value="${fingertip_orientation == 'inwards'}">
         <xacro:property name="fingertip_joint_rpy" value="${pi / 2} 0 0"/>
         <xacro:property name="fingertip_vis_xyz" value="0 0 -0.0084"/>
         <xacro:property name="fingertip_collision_z_offset" value="-0.0084"/>
@@ -30,37 +33,37 @@
 
       <!-- ================= Fingertip material ================= -->
 
-        <xacro:if value="${'$(arg fingertip_material)' == 'standard'}">
+        <xacro:if value="${fingertip_material == 'standard'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_standard"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == 'x'}">
+      <xacro:if value="${fingertip_material == 'x'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_x"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '50_standard'}">
+      <xacro:if value="${fingertip_material == '50_standard'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_50_standard"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '50_x'}">
+      <xacro:if value="${fingertip_material == '50_x'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_50_x"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '100_standard'}">
+      <xacro:if value="${fingertip_material == '100_standard'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_100_standard"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '100_x'}">
+      <xacro:if value="${fingertip_material == '100_x'}">
         <xacro:property
           name="fingertip_mesh"
           value="$(arg mesh_path)/fingertip_100_x"/>
@@ -68,21 +71,21 @@
 
       <!-- ================= Fingertip collision values ================= -->
 
-      <xacro:if value="${'$(arg fingertip_material)' == 'standard'}">
+      <xacro:if value="${fingertip_material == 'standard'}">
         <xacro:property name="fingertip_collision_1_x" value="0.0"/>
         <xacro:property name="fingertip_collision_1_y" value="-0.0001"/>
         <xacro:property name="fingertip_collision_1_z" value="0.0017"/>
         <xacro:property name="fingertip_collision_1_size" value="0.037 0.025 0.0134"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == 'x'}">
+      <xacro:if value="${fingertip_material == 'x'}">
         <xacro:property name="fingertip_collision_1_x" value="0.00"/>
         <xacro:property name="fingertip_collision_1_y" value="0.00"/>
         <xacro:property name="fingertip_collision_1_z" value="0.0019"/>
         <xacro:property name="fingertip_collision_1_size" value="0.037 0.028 0.01295"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '50_standard'}">
+      <xacro:if value="${fingertip_material == '50_standard'}">
         <xacro:property name="fingertip_collision_1_x" value="0.05"/>
         <xacro:property name="fingertip_collision_1_y" value="0.00"/>
         <xacro:property name="fingertip_collision_1_z" value="-0.0008"/>
@@ -93,7 +96,7 @@
         <xacro:property name="fingertip_collision_2_size" value="0.044 0.0196 0.011"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '50_x'}">
+      <xacro:if value="${fingertip_material == '50_x'}">
         <xacro:property name="fingertip_collision_1_x" value="0.05"/>
         <xacro:property name="fingertip_collision_1_y" value="0.00"/>
         <xacro:property name="fingertip_collision_1_z" value="-0.0006"/>
@@ -104,7 +107,7 @@
         <xacro:property name="fingertip_collision_2_size" value="0.044 0.0196 0.011"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '100_standard'}">
+      <xacro:if value="${fingertip_material == '100_standard'}">
         <xacro:property name="fingertip_collision_1_x" value="0.1"/>
         <xacro:property name="fingertip_collision_1_y" value="0.00"/>
         <xacro:property name="fingertip_collision_1_z" value="-0.0008"/>
@@ -115,7 +118,7 @@
         <xacro:property name="fingertip_collision_2_size" value="0.094 0.0196 0.011"/>
       </xacro:if>
 
-      <xacro:if value="${'$(arg fingertip_material)' == '100_x'}">
+      <xacro:if value="${fingertip_material == '100_x'}">
         <xacro:property name="fingertip_collision_1_x" value="0.1"/>
         <xacro:property name="fingertip_collision_1_y" value="0.00"/>
         <xacro:property name="fingertip_collision_1_z" value="-0.0006"/>
@@ -141,7 +144,7 @@
           </material>
         </collision>
 
-        <xacro:if value="${'$(arg fingertip_material)' == '50_standard' or '$(arg fingertip_material)' == '50_x' or '$(arg fingertip_material)' == '100_standard' or '$(arg fingertip_material)' == '100_x'}">
+        <xacro:if value="${fingertip_material == '50_standard' or fingertip_material == '50_x' or fingertip_material == '100_standard' or fingertip_material == '100_x'}">
           <collision>
             <origin
               xyz="${fingertip_collision_2_x} ${fingertip_collision_2_y} ${fingertip_collision_2_z + fingertip_collision_z_offset}"
@@ -161,7 +164,7 @@
 
       <!-- ================= Standard and x fingertip inertia ================= -->
 
-      <xacro:if value="${'$(arg fingertip_material)' == 'standard' or '$(arg fingertip_material)' == 'x'}">
+      <xacro:if value="${fingertip_material == 'standard' or fingertip_material == 'x'}">
 
         <xacro:property
             name="fingertip_inertial_origin_xyz"
@@ -178,7 +181,7 @@
 
       <!-- ================= 50 mm standard and x extension inertia ================= -->
 
-      <xacro:if value="${'$(arg fingertip_material)' == '50_standard' or '$(arg fingertip_material)' == '50_x'}">
+      <xacro:if value="${fingertip_material == '50_standard' or fingertip_material == '50_x'}">
 
         <xacro:property
             name="fingertip_inertial_origin_xyz"
@@ -195,7 +198,7 @@
 
       <!-- ================= 100 mm standard and x extension inertia ================= -->
 
-      <xacro:if value="${'$(arg fingertip_material)' == '100_standard' or '$(arg fingertip_material)' == '100_x'}">
+      <xacro:if value="${fingertip_material == '100_standard' or fingertip_material == '100_x'}">
 
           <xacro:property
             name="fingertip_inertial_origin_xyz"
@@ -246,37 +249,7 @@
 
       <!-- ================= Base link ================= -->
 
-      <link name="${prefix}base_link">
-        <inertial>
-          <origin
-            xyz="-0.00121788599047724 -0.000550668033101437 0.0187282967117692"
-            rpy="0 0 0"/>
-          <mass value="0.204758708246786"/>
-          <inertia
-            ixx="6.64001336616449E-05"
-            ixy="-1.76622602816932E-08"
-            ixz="3.54902398565887E-07"
-            iyy="6.08703694320358E-05"
-            iyz="-1.99495160489733E-07"
-            izz="0.000104892887141359"/>
-        </inertial>
-
-        <visual>
-          <origin 
-            xyz="0 0 0.01384" 
-            rpy="${pi} 0 0"/>
-          <geometry>
-            <mesh filename="$(arg mesh_path)/base_link.dae"/>
-          </geometry>
-        </visual>
-
-        <collision>
-          <origin xyz="0 0 0.036" rpy="0 0 0"/>
-          <geometry>
-            <box size="0.0825 0.071 0.070"/>
-          </geometry>
-        </collision>
-      </link>
+      <xacro:onrobot_rg6_base prefix="${prefix}" mesh_path="$(arg mesh_path)" robot_side_qc="${robot_side_qc}"/>
 
       <!-- ================= Body link ================= -->
 
@@ -461,7 +434,7 @@
 
       <!-- ================= Right fingertip ================= -->
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <link name="${prefix}right_finger_tip_link">
         <xacro:fingertip_inertial/>
 
@@ -488,7 +461,7 @@
         <child link="${prefix}right_finger_mount"/>
       </joint>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <joint name="${prefix}right_finger_tip_joint" type="fixed">
         <origin xyz="0 0 0" rpy="${fingertip_joint_rpy}"/>
         <parent link="${prefix}right_finger_mount"/>
@@ -694,7 +667,7 @@
 
       <!-- ================= Left fingertip ================= -->
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <link name="${prefix}left_finger_tip_link">
         <xacro:fingertip_inertial/>
         <visual>
@@ -720,7 +693,7 @@
         <child link="${prefix}left_finger_mount"/>
       </joint>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <joint name="${prefix}left_finger_tip_joint" type="fixed">
         <origin xyz="0 0 0" rpy="${fingertip_joint_rpy}"/>
         <parent link="${prefix}left_finger_mount"/>

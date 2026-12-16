@@ -16,138 +16,8 @@
   <xacro:arg name="finger_effort" default="6.23"/>
   <xacro:arg name="finger_velocity" default="1.4"/>
 
-  <!-- ================= Fingertip material and collision properties ================= -->
-
-  <xacro:if value="${'$(arg fingertip_material)' == '13_silicone'}">
-    <xacro:property
-      name="fingertip_mesh"
-      value="Ø13_silicone_fingertip_link.dae"/>
-    <xacro:property
-      name="fingertip_collision_xyz"
-      value="0.0445 0 -0.041"/>
-    <xacro:property
-      name="fingertip_collision_radius"
-      value="0.00675"/>
-    <xacro:property
-      name="fingertip_collision_length"
-      value="0.03"/>
-    <xacro:property
-      name="fingertip_mu"
-      value="0.4"/>
-  </xacro:if>
-
-  <xacro:if value="${'$(arg fingertip_material)' == '165_silicone'}">
-    <xacro:property
-      name="fingertip_mesh"
-      value="Ø165_silicone_fingertip_link.dae"/>
-    <xacro:property
-      name="fingertip_collision_xyz"
-      value="0.0445 0 -0.0425"/>
-    <xacro:property
-      name="fingertip_collision_radius"
-      value="0.00825"/>
-    <xacro:property
-      name="fingertip_collision_length"
-      value="0.027"/>
-    <xacro:property
-      name="fingertip_mu"
-      value="0.4"/>
-  </xacro:if>
-
-  <xacro:if value="${'$(arg fingertip_material)' == '13_steel'}">
-    <xacro:property
-      name="fingertip_mesh"
-      value="Ø13_steel_fingertip_link.dae"/>
-    <xacro:property
-      name="fingertip_collision_xyz"
-      value="0.0445 0 -0.0415"/>
-    <xacro:property
-      name="fingertip_collision_radius"
-      value="0.0065"/>
-    <xacro:property
-      name="fingertip_collision_length"
-      value="0.025"/>
-    <xacro:property
-      name="fingertip_mu"
-      value="0.15"/>
-  </xacro:if>
-
-  <xacro:if value="${'$(arg fingertip_material)' == '10_steel'}">
-    <xacro:property
-      name="fingertip_mesh"
-      value="Ø10_steel_fingertip_link.dae"/>
-    <xacro:property
-      name="fingertip_collision_xyz"
-      value="0.0445 0 -0.0415"/>
-    <xacro:property
-      name="fingertip_collision_radius"
-      value="0.005"/>
-    <xacro:property
-      name="fingertip_collision_length"
-      value="0.025"/>
-    <xacro:property
-      name="fingertip_mu"
-      value="0.15"/>
-  </xacro:if>
-
-  <xacro:if value="${'$(arg fingertip_material)' == 'knurled'}">
-    <xacro:property
-      name="fingertip_mesh"
-      value="Ø13_steel_fingertip_link.dae"/>
-    <xacro:property
-      name="fingertip_collision_xyz"
-      value="0.0445 0 -0.0415"/>
-    <xacro:property
-      name="fingertip_collision_radius"
-      value="0.0065"/>
-    <xacro:property
-      name="fingertip_collision_length"
-      value="0.025"/>
-    <xacro:property
-      name="fingertip_mu"
-      value="0.6"/>
-  </xacro:if>
-
-  <!-- ================= Fingertip position ================= -->
-
-  <!-- Position 1: 9 mm backwards, joint range -2 degrees to 150 degrees -->
-  <xacro:if value="${'$(arg fingertip_position)' == '1'}">
-    <xacro:property
-      name="fingertip_x_offset"
-      value="-0.009"/>
-    <xacro:property
-      name="finger_lower_limit"
-      value="-0.03490658503988659"/>
-    <xacro:property
-      name="finger_upper_limit"
-      value="2.79253"/>
-  </xacro:if>
-
-  <!-- Position 2: current position and current joint range -->
-  <xacro:if value="${'$(arg fingertip_position)' == '2'}">
-    <xacro:property
-      name="fingertip_x_offset"
-      value="0"/>
-    <xacro:property
-      name="finger_lower_limit"
-      value="0"/>
-    <xacro:property
-      name="finger_upper_limit"
-      value="2.79253"/>
-  </xacro:if>
-
-  <!-- Position 3: 9 mm forwards, joint range 2 degrees to 150 degrees -->
-  <xacro:if value="${'$(arg fingertip_position)' == '3'}">
-    <xacro:property
-      name="fingertip_x_offset"
-      value="0.009"/>
-    <xacro:property
-      name="finger_lower_limit"
-      value="0.03490658503988659"/>
-    <xacro:property
-      name="finger_upper_limit"
-      value="2.79253"/>
-  </xacro:if>
+  <xacro:property name="three_finger_model" value="3fg15"/>
+  <xacro:include filename="$(find onrobot_gripper_description)/urdf/three_finger_configuration.xacro"/>
 
   <!-- ================= Shared finger base macro ================= -->
 
@@ -208,7 +78,7 @@
           xyz="0 0 0"
           rpy="0 0 0"/>
         <geometry>
-          <mesh filename="$(arg mesh_path)/${fingertip_mesh}"/>
+          <mesh filename="$(arg mesh_path)/${fingertip_mesh}.dae"/>
         </geometry>
       </visual>
 
@@ -257,7 +127,7 @@
       <origin
         xyz="-0.00035875 -0.0001775 0.07158"
         rpy="0 0 0"/>
-      <mass value="0.68599"/>
+      <mass value="0.895926"/>
       <inertia
         ixx="0.00073145"
         ixy="-2.0611E-08"

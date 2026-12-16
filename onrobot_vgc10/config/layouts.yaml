@@ -1,0 +1,62 @@
+schema_version: 1
+model: vgc10
+units: {length: m, angle: rad}
+# Coordinates in the tool frame. +Z points from the mount towards the cups.
+body_ports:
+  a_left: [-0.0175, -0.0175, 0.0900]
+  a_right: [0.0175, -0.0175, 0.0900]
+  b_left: [-0.0175, 0.0175, 0.0900]
+  b_right: [0.0175, 0.0175, 0.0900]
+# Adapter at 0 degrees: channels separated. Center belongs to A.
+adapter_ports:
+  a_center: [0.0, 0.0, 0.0986]
+  a_end: [0.0, -0.0315, 0.0986]
+  a_left: [-0.0315, -0.012, 0.0986]
+  a_right: [0.0315, -0.012, 0.0986]
+  b_end: [0.0, 0.0315, 0.0986]
+  b_left: [-0.0315, 0.012, 0.0986]
+  b_right: [0.0315, 0.012, 0.0986]
+body_insert_z_m: 0.0886
+adapter_mount_z_m: 0.0886
+adapter_cad_rotation_rad: 1.5707963267948966
+cup_top_from_fitting_m: 0.0018
+cups:
+  15: {component: cup_15, height_m: 0.0164, envelope_radius_m: 0.0081}
+  30: {component: cup_30, height_m: 0.0235, envelope_radius_m: 0.015}
+  40: {component: cup_40, height_m: 0.026, envelope_radius_m: 0.020}
+layouts:
+  single_40_extension:
+    mount: adapter
+    adapter_rotation_deg: 90
+    size_mm: 40
+    extension_m: 0.05
+    ports: [a_center]
+  three_40_adapter:
+    mount: adapter
+    adapter_rotation_deg: 0
+    size_mm: 40
+    extension_m: 0.0
+    ports: [a_end, b_left, b_right]
+  four_30_body:
+    mount: body
+    adapter_rotation_deg: 0
+    size_mm: 30
+    extension_m: 0.0
+    ports: [a_left, a_right, b_left, b_right]
+  seven_15_adapter:
+    mount: adapter
+    adapter_rotation_deg: 0
+    size_mm: 15
+    extension_m: 0.0
+    ports: [a_center, a_end, a_left, a_right, b_end, b_left, b_right]
+mass_basis:
+  status: provisional_evaluation_estimate
+  reference_layout: three_40_adapter
+  tool_with_reference_attachments_kg: 0.814
+  quick_changer_kg: 0.134
+  description: >-
+    Assumes the datasheet tool mass includes the three-cup standard attachments
+    and excludes the Quick Changer. Component densities and uniform CAD volume
+    distributions are estimates, not measured mass properties. Other layouts
+    add or remove the estimated attachment masses. Custom support structures
+    and hoses are not included.

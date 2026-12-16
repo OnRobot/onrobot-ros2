@@ -6,6 +6,14 @@ OnRobot gripper description
 
 .. toctree::
    :maxdepth: 2
+   :caption: Configuration
+
+   tool_configuration
+   quick_changer
+
+.. toctree::
+   :maxdepth: 2
    :caption: API reference
 
    generated/index
+   modules

@@ -5,10 +5,16 @@ uint8 FORCE_POSITION=3
 uint8 FORCE_VELOCITY=4
 
 std_msgs/Header header
+# Header time is publication time. Sample identity and age describe the primary
+# device/simulator observation, independently of publication or diagnostic reads.
+# Sequence zero or a negative age means no usable observation is available.
+uint64 sample_sequence
+builtin_interfaces/Duration sample_age
 uint8 active_mode
 bool realtime_active
 # Set after the configured number of consecutive cycle failures. Call the
-# realtime stop service to acknowledge the fault before sending new commands.
+# recovery_controller/recover service after restoring feedback. Stop alone
+# does not clear a latched fault.
 bool faulted
 
 # Dimension-specific mechanism observations in SI units. Idle/default numeric

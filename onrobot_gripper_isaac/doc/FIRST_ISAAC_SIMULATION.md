@@ -2,7 +2,9 @@
 
 This guide opens one supplied gripper in Isaac Sim and controls it from the
 same RViz panel used for hardware.
-The same commands work for `2fg7`, `2fg14`, `rg2`, and `rg6`. Choose the model that matches the asset you want to inspect.
+Use these commands for 2FG7, 2FG14, RG2 or RG6. For RG2-FT, use the
+[RG2-FT motion and sensor bridge](../README.md#rg2-ft-motion-and-fingertip-sensors)
+instead. Neither path needs a real gripper.
 
 ## Prerequisites
 
@@ -45,10 +47,12 @@ script starts the simulation timeline; do not stop it in the Isaac window.
 
 ## Open the RViz controls
 
-In a second terminal, source the same workspace and start conventional
-control:
+In a second terminal, set the same workspace path and model again. Terminal 2
+does not inherit the variables you set in terminal 1. Start conventional control:
 
 ```bash
+export ONROBOT_WS=/absolute/path/to/ws
+export MODEL=2fg7  # Use the model selected in the first terminal.
 source /opt/ros/jazzy/setup.bash
 source "$ONROBOT_WS/install/setup.bash"
 ros2 launch onrobot_gripper_demos showcase.launch.py \

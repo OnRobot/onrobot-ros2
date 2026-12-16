@@ -30,5 +30,5 @@ Visualization Manager:
       Focal Point: {X: 0, Y: 0, Z: 0.07}
       Pitch: 0.6
       Target Frame: base_link
-      Yaw: 0.7
+      Yaw: 4.71238898038469
 Window Geometry: {Height: 900, Width: 1400, X: 40, Y: 40}

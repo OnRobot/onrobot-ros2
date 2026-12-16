@@ -7,6 +7,20 @@
   <xacro:arg name="mesh_path" default="package://onrobot_3fg25/meshes"/>
   <xacro:arg name="host" default="127.0.0.1"/>
   <xacro:arg name="port" default="502"/>
+  <xacro:arg name="transport" default="tcp"/>
+  <xacro:arg name="serial_device" default="/dev/ttyUSB0"/>
+  <xacro:arg name="baud_rate" default="1000000"/>
+  <xacro:arg name="rtu_parity" default="even"/>
+  <xacro:arg name="slave_id" default="65"/>
+  <xacro:arg name="connect_timeout_ms" default="1000"/>
+  <xacro:arg name="read_timeout_ms" default="1000"/>
+  <xacro:arg name="write_timeout_ms" default="1000"/>
+  <xacro:arg name="backend" default="real"/>
+  <xacro:arg name="isaac_three_finger_commands_topic" default="isaac_three_finger_commands"/>
+  <xacro:arg name="isaac_three_finger_states_topic" default="isaac_three_finger_states"/>
+  <xacro:arg name="isaac_state_timeout_ms" default="250"/>
+  <xacro:arg name="fake_motion_mode" default="auto"/>
+  <xacro:arg name="configuration_mismatch_policy" default="update"/>
 
   <!-- Silicone, steel or knurled -->
   <xacro:arg name="fingertip_material" default="silicone"/>
@@ -17,45 +31,9 @@
   <!-- Joint properties -->
   <xacro:arg name="finger_effort" default="16.47"/>
   <xacro:arg name="finger_velocity" default="1.23"/>
-  <xacro:property name="finger_lower_limit" value="0"/>
-  <xacro:property name="finger_upper_limit" value="2.70526"/>
 
-  <!-- ================= Fingertip material and collision properties ================= -->
-
-  <xacro:if value="${'$(arg fingertip_material)' == 'silicone'}">
-    <xacro:property name="fingertip_mesh" value="Ø165_silicone_fingertip_link"/>
-    <xacro:property name="fingertip_mu" value="0.4"/>
-  </xacro:if>
-
-  <xacro:if value="${'$(arg fingertip_material)' == 'steel'}">
-    <xacro:property name="fingertip_mesh" value="Ø13_steel_fingertip_link"/>
-    <xacro:property name="fingertip_mu" value="0.15"/>
-
-  </xacro:if>
-
-  <xacro:if value="${'$(arg fingertip_material)' == 'knurled'}">
-    <xacro:property name="fingertip_mesh" value="knurled_steel_fingertip_link"/>
-    <xacro:property name="fingertip_mesh" value="Ø13_steel_fingertip_link"/>
-    <xacro:property name="fingertip_mu" value="0.6"/>
-
-  </xacro:if>
-
-  <!-- ================= Fingertip mounting position ================= -->
-
-<!-- Position 1: 12 mm backwards -->
-  <xacro:if value="${'$(arg fingertip_position)' == '1'}">
-    <xacro:property name="fingertip_x_offset" value="-0.012"/>
-  </xacro:if>
-
-<!-- Position 2: default position -->
-  <xacro:if value="${'$(arg fingertip_position)' == '2'}">
-    <xacro:property name="fingertip_x_offset" value="0"/>
-  </xacro:if>
-
-<!-- Position 3: 12 mm forwards -->
-  <xacro:if value="${'$(arg fingertip_position)' == '3'}">
-    <xacro:property name="fingertip_x_offset" value="0.012"/>
-  </xacro:if>
+  <xacro:property name="three_finger_model" value="3fg25"/>
+  <xacro:include filename="$(find onrobot_gripper_description)/urdf/three_finger_configuration.xacro"/>
 
   <!-- ================= Shared finger base macro ================= -->
 
@@ -161,7 +139,7 @@
       <origin 
         xyz="-0.00030817 6.561E-05 0.079077"
         rpy="0 0 0"/>
-      <mass value="0.70952"/>
+      <mass value="0.90519"/>
       <inertia
         ixx="0.00082218"
         ixy="-3.3986E-07"
@@ -266,35 +244,83 @@
   <!-- ================= Middle fingertip ================= -->
 
   <xacro:fingertip side ="middle"/>
-
-  <!-- `grip_diameter` is the native command coordinate. The observed
-       `finger_angle` is separately exported so RViz animates the real model
-       without inventing an unvalidated diameter-to-angle mapping. -->
-  <link name="grip_diameter_control_link"/>
-  <joint name="grip_diameter" type="prismatic">
-    <parent link="base_link"/><child link="grip_diameter_control_link"/>
-    <axis xyz="1 0 0"/><limit lower="0" upper="0.160" effort="100" velocity="1"/>
-  </joint>
   <ros2_control name="OnRobot3FG25System" type="system">
     <hardware>
-      <plugin>onrobot_gripper_hardware/OnRobotThreeFingerSystem</plugin>
-      <param name="model">3fg25</param><param name="transport">tcp</param>
+      <xacro:if value="${'$(arg backend)' == 'fake'}">
+        <plugin>onrobot_gripper_hardware/OnRobotThreeFingerFakeSystem</plugin>
+        <param name="fake_motion_mode">$(arg fake_motion_mode)</param>
+      </xacro:if>
+      <xacro:if value="${'$(arg backend)' == 'real'}">
+        <plugin>onrobot_gripper_hardware/OnRobotThreeFingerSystem</plugin>
+      </xacro:if>
+      <xacro:if value="${'$(arg backend)' == 'isaac'}">
+        <plugin>onrobot_gripper_hardware/OnRobotThreeFingerIsaacSystem</plugin>
+        <param name="isaac_three_finger_commands_topic">$(arg isaac_three_finger_commands_topic)</param>
+        <param name="isaac_three_finger_states_topic">$(arg isaac_three_finger_states_topic)</param>
+        <param name="isaac_state_timeout_ms">$(arg isaac_state_timeout_ms)</param>
+      </xacro:if>
+      <param name="model">3fg25</param><param name="transport">$(arg transport)</param>
+      <param name="serial_device">$(arg serial_device)</param>
+      <param name="baud_rate">$(arg baud_rate)</param>
+      <param name="rtu_parity">$(arg rtu_parity)</param>
+      <param name="slave_id">$(arg slave_id)</param>
+      <param name="connect_timeout_ms">$(arg connect_timeout_ms)</param>
+      <param name="read_timeout_ms">$(arg read_timeout_ms)</param>
+      <param name="write_timeout_ms">$(arg write_timeout_ms)</param>
       <param name="host">$(arg host)</param><param name="port">$(arg port)</param>
-      <param name="slave_id">65</param><param name="default_force_percent">20.0</param>
+      <param name="default_force_percent">20.0</param>
       <!-- The device angle increases while this URDF's visible joint closes. -->
       <param name="urdf_finger_angle_scale">-1.0</param>
-      <param name="urdf_finger_angle_offset">2.70526</param>
+      <param name="urdf_finger_angle_offset">${finger_angle_offset}</param>
       <param name="urdf_finger_angle_minimum">${finger_lower_limit}</param>
       <param name="urdf_finger_angle_maximum">${finger_upper_limit}</param>
       <param name="fingertip_position">$(arg fingertip_position)</param>
+      <param name="fingertip_material">$(arg fingertip_material)</param>
+      <param name="configuration_mismatch_policy">$(arg configuration_mismatch_policy)</param>
+      <param name="finger_length_m">${three_finger_catalog['finger_length_m']}</param>
+      <param name="finger_height_m">${three_finger_catalog['finger_height_m']}</param>
+      <param name="fingertip_diameter_m">${fingertip_diameter}</param>
+      <param name="minimum_center_diameter_m">${minimum_center_diameter}</param>
       <param name="poll_period_ms">20</param>
     </hardware>
-    <joint name="grip_diameter">
+    <gpio name="grip_diameter">
+      <xacro:if value="${'$(arg backend)' == 'isaac'}">
+        <command_interface name="fault_recovery_command_sequence"/>
+        <state_interface name="fault_recovery_command_sequence_ack"/>
+        <state_interface name="fault_recovery_command_admission"/>
+        <state_interface name="fault_recovery_protocol_version"/>
+        <state_interface name="fault_recovery_ready"/>
+        <state_interface name="fault_recovery_active_sequence"/>
+        <state_interface name="fault_recovery_result_sequence"/>
+        <state_interface name="fault_recovery_result"/>
+        <state_interface name="fault_recovery_result_code"/>
+        <state_interface name="fault_recovery_safety_required"/>
+      </xacro:if>
       <command_interface name="position"/><command_interface name="effort"/>
+      <command_interface name="three_finger_grip_type"/>
+      <command_interface name="three_finger_command"/>
+      <command_interface name="conventional_command_sequence"/>
+      <command_interface name="stop_command_sequence"/>
+
       <state_interface name="position"/><state_interface name="velocity"/>
       <!-- Native live limits in metres, surfaced on /dynamic_joint_states. -->
       <state_interface name="minimum_external_diameter"/>
       <state_interface name="maximum_external_diameter"/>
+      <state_interface name="internal_diameter"/>
+      <state_interface name="minimum_internal_diameter"/>
+      <state_interface name="maximum_internal_diameter"/>
+      <state_interface name="force_percent"/>
+      <state_interface name="force_grip_detected"/>
+      <state_interface name="calibration_valid"/>
+      <state_interface name="grip_lost"/>
+      <state_interface name="applied_command_sequence"/>
+      <state_interface name="stop_ack_sequence"/>
+      <state_interface name="rejected_command_sequence"/>
+      <state_interface name="three_finger_backend_ready"/>
+      <state_interface name="three_finger_move_obstructed"/>
+      <state_interface name="three_finger_grip_supported"/>
+      <state_interface name="three_finger_recovered_stop_sequence"/>
+
       <state_interface name="task_position_valid"/>
       <state_interface name="force_valid"/>
       <state_interface name="busy"/>
@@ -319,6 +345,7 @@
       <state_interface name="diagnostic_sample_sequence"/>
       <state_interface name="diagnostic_age"/>
       <state_interface name="diagnostic_force_percent"/>
+      <state_interface name="diagnostic_force_provenance"/>
       <state_interface name="diagnostic_finger_angle_rad"/>
       <state_interface name="diagnostic_diameter_mm"/>
       <state_interface name="diagnostic_diameter_with_tip_offset_mm"/>
@@ -337,7 +364,7 @@
       <state_interface name="diagnostic_three_finger_calibration_valid"/>
       <state_interface name="diagnostic_three_finger_grip_lost"/>
       <state_interface name="diagnostic_three_finger_position"/>
-    </joint>
+    </gpio>
     <joint name="finger_angle">
       <state_interface name="position"/><state_interface name="velocity"/>
       <state_interface name="measured_angular_position"/>

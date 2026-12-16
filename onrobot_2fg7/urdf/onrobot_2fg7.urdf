@@ -1,273 +1,1121 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
-     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
-     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
-<robot
-  name="onrobot_2fg7">
-  <link
-    name="base_link">
+<?xml version="1.0"?>
+<robot name="onrobot_2fg7">
+  <link name="base_link">
     <inertial>
-      <origin
-        xyz="-0.000250068281809191 -0.000120249294815739 0.0604924064083801"
-        rpy="0 0 0" />
-      <mass
-        value="1.01367380846164" />
-      <inertia
-        ixx="0.000795915432608799"
-        ixy="-9.38022824934476E-08"
-        ixz="4.67926592198595E-07"
-        iyy="0.00105686067057979"
-        iyz="-2.27483342631346E-07"
-        izz="0.000969771607586708" />
+      <origin rpy="0 0 0" xyz="-0.000250068281809191 -0.000120249294815739 0.0604924064083801" />
+      <mass value="1.07414149767850058" />
+      <inertia ixx="0.000795915432608799" ixy="-9.38022824934476E-08" ixz="4.67926592198595E-07" iyy="0.00105686067057979" iyz="-2.27483342631346E-07" izz="0.000969771607586708" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin rpy="0 0 0" xyz="0 0 0.01394" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/base_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/base_link.dae" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
-      </material>
     </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+    <collision name="base_component_0">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/base_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_001.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_1">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_002.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_2">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_003.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_3">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_006.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_4">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_006_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_5">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_009.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_6">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_009_01.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_7">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_009_02.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_8">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_011.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_9">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_012.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_10">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_013.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_11">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_014.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_12">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_015.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_13">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_016.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_14">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_017.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_15">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_018.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_16">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_019.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_17">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_020.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_18">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_021.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_19">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_022.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_20">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_023.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_21">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_024.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_22">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_025.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_23">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_026.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_24">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_027.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_25">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_028.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_26">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_029.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_27">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_030.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_28">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_031.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_29">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_032.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_30">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_033.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_31">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_034.stl" />
+      </geometry>
+    </collision>
+    <collision name="base_component_32">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/base_collisions/base_link_035.stl" />
+      </geometry>
+    </collision>
+    <visual name="tool_side_qc_housing">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/tool_housing.dae" />
+      </geometry>
+    </visual>
+    <collision name="tool_side_qc_housing_0">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_000.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_1">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_001.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_2">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_002.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_3">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_003.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_4">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_004.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_5">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_005.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_6">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_006.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_7">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_007.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_8">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_008.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_9">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_009.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_10">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_010.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_11">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_011.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_12">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_012.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_13">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_013.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_14">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_014.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_15">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_015.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_16">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_016.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_17">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_017.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_18">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_018.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_19">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_019.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_20">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_020.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_21">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_021.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_22">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_022.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_23">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_023.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_24">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_024.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_25">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_025.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_26">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_026.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_27">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_027.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_28">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_028.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_29">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_029.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_30">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_030.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_31">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_031.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_32">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_032.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_33">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_033.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_34">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_034.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_35">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_035.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_36">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_036.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_37">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_037.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_38">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_038.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_39">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_039.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_40">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_040.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_41">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_041.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_42">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_042.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_43">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_043.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_44">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_044.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_45">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_045.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_46">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_046.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_47">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_047.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_48">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_048.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_49">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_049.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_50">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_050.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_51">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_051.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_52">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_052.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_53">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_053.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_54">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_054.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_55">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_055.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_56">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_056.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_57">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_057.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_58">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_058.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_59">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_059.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_60">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_060.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_61">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_061.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_62">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_062.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_63">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_063.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_64">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_064.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_65">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_065.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_66">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_066.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_67">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_067.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_68">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_068.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_69">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_069.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_70">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_070.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_71">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_071.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_72">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_072.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_73">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_073.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_74">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_074.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_75">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_075.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_76">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_076.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_77">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_077.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_78">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_078.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_79">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_079.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_80">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_080.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_81">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_081.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_82">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_082.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_83">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_083.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_84">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_084.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_85">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_085.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_86">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_086.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_87">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_087.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_88">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_088.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_89">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_089.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_90">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_090.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_91">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_091.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_92">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_092.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_93">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_093.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_94">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_094.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_95">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_095.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_96">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_096.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_97">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_097.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_98">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_098.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_99">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_099.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_100">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_100.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_101">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_101.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_102">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_102.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_103">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_103.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_104">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_104.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_105">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_105.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_106">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_106.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_107">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_107.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_108">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_108.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_109">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_109.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_110">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_110.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_111">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_111.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_112">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_112.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_113">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_113.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_114">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_114.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_115">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_115.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_116">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_116.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_117">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_117.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_118">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_118.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_119">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_119.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_120">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_120.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_121">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_121.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_122">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_122.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_123">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_123.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_124">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_124.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_125">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_125.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_126">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_126.stl" />
+      </geometry>
+    </collision>
+    <collision name="tool_side_qc_housing_127">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_gripper_description/meshes/quick_changer/collision/tool_housing_127.stl" />
+      </geometry>
+    </collision>
+    <visual name="robot_side_qc">
+      <origin rpy="0 0 0" xyz="0 0 0.01394" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/robot_side_qc.dae" />
+      </geometry>
+    </visual>
+    <collision name="robot_side_qc">
+      <origin rpy="0 0 0" xyz="0 0 0.0001" />
+      <geometry>
+        <mesh filename="package://onrobot_2fg7/meshes/robot_side_qc.STL" />
       </geometry>
     </collision>
   </link>
-  <link
-    name="left_finger_base_link">
+  <link name="left_finger_base_link">
     <inertial>
-      <origin
-        xyz="-0.00550328296085684 -0.00447185457977535 -0.00970698346711139"
-        rpy="0 0 0" />
-      <mass
-        value="0.00892925116074971" />
-      <inertia
-        ixx="2.69775538975237E-06"
-        ixy="-1.23118285874232E-07"
-        ixz="-2.38478085951737E-07"
-        iyy="2.27015294291925E-06"
-        iyz="-4.67205230900068E-07"
-        izz="5.82712263180963E-07" />
+      <origin xyz="-0.00550328296085684 -0.00447185457977535 -0.00970698346711139" rpy="0 0 0" />
+      <mass value="0.00892925116074971" />
+      <inertia ixx="2.69775538975237E-06" ixy="-1.23118285874232E-07" ixz="-2.38478085951737E-07" iyy="2.27015294291925E-06" iyz="-4.67205230900068E-07" izz="5.82712263180963E-07" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/finger_base_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/finger_base_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      <material name="">
+        <color rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/finger_base_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/finger_base_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="left_finger_base_joint"
-    type="prismatic">
-    <origin
-      xyz="0.0115 0 0.11299"
-      rpy="3.1416 -1.5708 0" />
-    <parent
-      link="base_link" />
-    <child
-      link="left_finger_base_link" />
-    <axis
-      xyz="0 0 1" />
-    <limit
-      lower="0"
-      upper="0.019"
-      effort="140"
-      velocity="0.45" />
+  <joint name="left_finger_base_joint" type="prismatic">
+    <origin xyz="0.0115 0 0.11299" rpy="3.1416 -1.5708 0" />
+    <parent link="base_link" />
+    <child link="left_finger_base_link" />
+    <axis xyz="0 0 1" />
+    <limit lower="0" upper="0.019" effort="140" velocity="0.45" />
   </joint>
-  <link
-    name="left_fingertip_link">
+  <link name="left_fingertip_link">
     <inertial>
-      <origin
-        xyz="0.0183615920325445 -2.11640405324973E-06 0.00586622571869662"
-        rpy="0 0 0" />
-      <mass
-        value="0.0328042666854099" />
-      <inertia
-        ixx="2.83649048895101E-06"
-        ixy="-1.25101536754435E-09"
-        ixz="-8.61288327156891E-07"
-        iyy="5.84747886673199E-06"
-        iyz="5.58138778630447E-09"
-        izz="7.46158195977564E-06" />
+      <origin xyz="0.0183615920325445 -2.11640405324973E-06 0.00586622571869662" rpy="0 0 0" />
+      <mass value="0.028" />
+      <inertia ixx="2.83649048895101E-06" ixy="-1.25101536754435E-09" ixz="-8.61288327156891E-07" iyy="5.84747886673199E-06" iyz="5.58138778630447E-09" izz="7.46158195977564E-06" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/silicone_fingertip_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/silicone_fingertip_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.956862745098039 0.949019607843137 0.96078431372549 1" />
+      <material name="">
+        <color rgba="0.956862745098039 0.949019607843137 0.96078431372549 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/silicone_fingertip_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/silicone_fingertip_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="left_fingertip_joint"
-    type="fixed">
-    <origin
-      xyz="0 0 0"
-      rpy="0 0 0" />
-    <parent
-      link="left_finger_base_link" />
-    <child
-      link="left_fingertip_link" />
-    <axis
-      xyz="0 0 0" />
+  <joint name="left_fingertip_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="0 0 0" />
+    <parent link="left_finger_base_link" />
+    <child link="left_fingertip_link" />
+    <axis xyz="0 0 0" />
   </joint>
-  <link
-    name="right_finger_base_link">
+  <link name="right_finger_base_link">
     <inertial>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <mass
-        value="0.00892925116074971" />
-      <inertia
-        ixx="2.69775538975237E-06"
-        ixy="-1.23118285874232E-07"
-        ixz="-2.38478085951736E-07"
-        iyy="2.27015294291924E-06"
-        iyz="-4.67205230900077E-07"
-        izz="5.82712263180967E-07" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.00892925116074971" />
+      <inertia ixx="2.69775538975237E-06" ixy="-1.23118285874232E-07" ixz="-2.38478085951736E-07" iyy="2.27015294291924E-06" iyz="-4.67205230900077E-07" izz="5.82712263180967E-07" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/finger_base_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/finger_base_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="1 1 1 1" />
+      <material name="">
+        <color rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/finger_base_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/finger_base_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="right_finger_base_joint"
-    type="prismatic">
-    <origin
-      xyz="-0.0115 0 0.11299"
-      rpy="0 -1.5708 0" />
-    <parent
-      link="base_link" />
-    <child
-      link="right_finger_base_link" />
-    <axis
-      xyz="0 0 1" />
-    <limit
-      lower="0"
-      upper="0.019"
-      effort="140"
-      velocity="0.45" />
-    <mimic
-      joint="left_finger_base_joint"
-      multiplier="1"
-      offset="0" />
+  <joint name="right_finger_base_joint" type="prismatic">
+    <origin xyz="-0.0115 0 0.11299" rpy="0 -1.5708 0" />
+    <parent link="base_link" />
+    <child link="right_finger_base_link" />
+    <axis xyz="0 0 1" />
+    <limit lower="0" upper="0.019" effort="140" velocity="0.45" />
+    <mimic joint="left_finger_base_joint" multiplier="1" offset="0" />
   </joint>
-  <link
-    name="right_fingertip_link">
+  <link name="right_fingertip_link">
     <inertial>
-      <origin
-        xyz="0.018362 -2.089E-06 0.0058662"
-        rpy="0 0 0" />
-      <mass
-        value="0.032804" />
-      <inertia
-        ixx="2.8365E-06"
-        ixy="-1.2394E-09"
-        ixz="-8.6129E-07"
-        iyy="5.8475E-06"
-        iyz="5.5814E-09"
-        izz="7.4616E-06" />
+      <origin xyz="0.018362 -2.089E-06 0.0058662" rpy="0 0 0" />
+      <mass value="0.028" />
+      <inertia ixx="2.8365E-06" ixy="-1.2394E-09" ixz="-8.6129E-07" iyy="5.8475E-06" iyz="5.5814E-09" izz="7.4616E-06" />
     </inertial>
     <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/silicone_fingertip_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/silicone_fingertip_link.STL" />
       </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.95686 0.94902 0.96078 1" />
+      <material name="">
+        <color rgba="0.95686 0.94902 0.96078 1" />
       </material>
     </visual>
     <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh
-          filename="package://onrobot_2fg7/meshes/silicone_fingertip_link.STL" />
+        <mesh filename="package://onrobot_2fg7/meshes/silicone_fingertip_link.STL" />
       </geometry>
     </collision>
   </link>
-  <joint
-    name="right_fingertip_joint"
-    type="fixed">
-    <origin
-      xyz="0 0 0"
-      rpy="0 0 0" />
-    <parent
-      link="right_finger_base_link" />
-    <child
-      link="right_fingertip_link" />
-    <axis
-      xyz="0 0 0" />
+  <joint name="right_fingertip_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="0 0 0" />
+    <parent link="right_finger_base_link" />
+    <child link="right_fingertip_link" />
+    <axis xyz="0 0 0" />
+  </joint>
+  <link name="tool_side_qc_mount" />
+  <joint name="tool_side_qc_mount_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="tool_side_qc_mount" />
+    <origin rpy="0 0 0" xyz="0 0 0.0137" />
   </joint>
 </robot>

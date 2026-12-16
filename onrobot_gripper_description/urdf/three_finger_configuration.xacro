@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- The including description supplies three_finger_model and the tip/mount arguments. -->
+  <xacro:property name="three_finger_catalog" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/three_finger_configurations.yaml')['models'][three_finger_model]}"/>
+  <xacro:property name="three_finger_tip" value="${three_finger_catalog['tips']['$(arg fingertip_material)']}"/>
+  <xacro:property name="fingertip_mesh" value="${three_finger_tip['mesh']}"/>
+  <xacro:property name="fingertip_mu" value="${three_finger_tip['friction']}"/>
+  <xacro:property name="fingertip_diameter" value="${three_finger_tip['diameter_m']}"/>
+  <xacro:property name="fingertip_x_offset" value="${(int('$(arg fingertip_position)') - 2) * three_finger_catalog['mounting_step_m']}"/>
+  <xacro:property name="finger_lower_limit" value="${three_finger_catalog['visual_closing_angles_rad']['$(arg fingertip_position)']}"/>
+  <xacro:property name="finger_angle_offset" value="${three_finger_catalog['visual_angle_offset_rad']}"/>
+  <xacro:property name="finger_upper_limit" value="${finger_angle_offset - three_finger_catalog['native_open_angle_rad']}"/>
+  <xacro:property name="finger_reach" value="${three_finger_catalog['finger_length_m'] + (int('$(arg fingertip_position)') - 2.5) * three_finger_catalog['mounting_step_m']}"/>
+  <xacro:property name="finger_pivot" value="${three_finger_catalog['pivot_radius_m']}"/>
+  <xacro:property name="minimum_center_diameter" value="${2 * sqrt(finger_pivot**2 + finger_reach**2 + 2 * finger_pivot * finger_reach * cos(finger_angle_offset - finger_lower_limit))}"/>
+  <xacro:property name="fingertip_collision_xyz" value="${three_finger_catalog['finger_length_m'] - 0.5 * three_finger_catalog['mounting_step_m']} 0 ${three_finger_tip['collision_z_m']}"/>
+  <xacro:property name="fingertip_collision_radius" value="${fingertip_diameter / 2}"/>
+  <xacro:property name="fingertip_collision_length" value="${three_finger_tip['collision_length_m']}"/>
+</robot>

@@ -1,4 +1,6 @@
+#include "onrobot_gripper_hardware/task_resources.hpp"
 #include "onrobot_gripper_hardware/onrobot_gripper_system.hpp"
+#include "onrobot_gripper_hardware/finger_configuration.hpp"
 #include "onrobot_gripper_hardware/recovery_support.hpp"
 #include "onrobot_gripper_hardware/identity_state.hpp"
 
@@ -6,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 
 #include <hardware_interface/types/hardware_interface_type_values.hpp>
@@ -109,36 +112,28 @@ hardware_interface::CallbackReturn OnRobotGripperSystem::on_init(
                  "Recovery protocol requires synchronous hardware read/update/write");
     return hardware_interface::CallbackReturn::ERROR;
   }
-  if (m_info.joints.empty() || m_info.joints.size() > 2) {
-    RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
-                 "2FG requires grip_stroke and optional finger_stroke");
-    return hardware_interface::CallbackReturn::ERROR;
-  }
-
-  const auto task = std::find_if(
-      m_info.joints.begin(), m_info.joints.end(), [](const auto &i_joint) {
-        return i_joint.name == "grip_stroke" ||
-               (i_joint.command_interfaces.size() > 0 &&
-                i_joint.name != "finger_stroke");
-      });
-  const auto finger = std::find_if(
-      m_info.joints.begin(), m_info.joints.end(),
-      [](const auto &i_joint) { return i_joint.name == "finger_stroke"; });
-  if (m_info.joints.size() == 2 && finger == m_info.joints.end()) {
-    RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
-                 "The optional second 2FG joint must be finger_stroke");
-    return hardware_interface::CallbackReturn::ERROR;
-  }
-  if (task == m_info.joints.end()) {
-    RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
-                 "2FG task joint is missing");
+  const hardware_interface::ComponentInfo *task;
+  const hardware_interface::ComponentInfo *finger;
+  try {
+    const auto resources = taskResources(m_info, "grip_stroke", "finger_stroke", false, true);
+    task = &resources.task;
+    finger = resources.physical;
+  } catch (const std::exception &error) {
+    RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"), "%s", error.what());
     return hardware_interface::CallbackReturn::ERROR;
   }
   m_jointName = task->name;
+  conventional_claim_.configure(m_jointName);
+  try {
+    internal_grip_command_.configure(*task, true);
+  } catch (const std::exception &error) {
+    RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"), "%s", error.what());
+    return hardware_interface::CallbackReturn::ERROR;
+  }
   if (!has_command_interface(hardware_interface::HW_IF_POSITION) ||
       !has_state_interface(hardware_interface::HW_IF_POSITION)) {
     RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
-                 "The 2FG task joint requires position command and state");
+                 "The 2FG task GPIO requires position command and state");
     return hardware_interface::CallbackReturn::ERROR;
   }
   m_hasEffortCommand =
@@ -146,7 +141,7 @@ hardware_interface::CallbackReturn OnRobotGripperSystem::on_init(
                   task->command_interfaces.end(), [](const auto &i_interface) {
                     return i_interface.name == hardware_interface::HW_IF_EFFORT;
                   });
-  m_hasFingerJoint = finger != m_info.joints.end();
+  m_hasFingerJoint = finger != nullptr;
   if (m_hasFingerJoint) {
     m_fingerJointName = finger->name;
     if (!finger->command_interfaces.empty() ||
@@ -189,6 +184,15 @@ hardware_interface::CallbackReturn OnRobotGripperSystem::on_init(
 std::vector<hardware_interface::StateInterface>
 OnRobotGripperSystem::export_state_interfaces() {
   std::vector<hardware_interface::StateInterface> interfaces;
+  for (const auto &[name, value] : std::initializer_list<std::pair<const char *, double *>>{
+      {"contact_span_source", &m_contactSpanSource},
+      {"internal_span", &m_internalSpanState},
+      {"internal_span_valid", &m_internalSpanValidState},
+      {"internal_limits_valid", &m_internalLimitsValidState},
+      {"minimum_internal_span", &m_minimumInternalSpanState},
+      {"maximum_internal_span", &m_maximumInternalSpanState}}) {
+    if (has_state_interface(name)) interfaces.emplace_back(m_jointName, name, value);
+  }
   for (std::size_t i = 0; i < onrobot_gripper_msgs::recovery::Count; ++i) {
     const auto name = onrobot_gripper_msgs::recovery::names[i];
     if (has_state_interface(name)) interfaces.emplace_back(m_jointName, name, &recovery_state_.values[i]);
@@ -228,6 +232,9 @@ OnRobotGripperSystem::export_state_interfaces() {
     interfaces.emplace_back(m_jointName, "sample_age", &m_sampleAgeState);
     interfaces.emplace_back(m_jointName, "requested_command_sequence",
                             &m_requestedCommandSequenceState);
+    if (has_state_interface("realtime_stop_ack_sequence")) {
+      interfaces.emplace_back(m_jointName, "realtime_stop_ack_sequence", &m_realtimeStopAck);
+    }
     interfaces.emplace_back(m_jointName, "applied_command_sequence",
                             &m_appliedCommandSequenceState);
     interfaces.emplace_back(m_jointName, "successful_cycles",
@@ -293,6 +300,7 @@ OnRobotGripperSystem::export_state_interfaces() {
 std::vector<hardware_interface::CommandInterface::SharedPtr>
 OnRobotGripperSystem::on_export_command_interfaces() {
   std::vector<hardware_interface::CommandInterface> interfaces;
+  internal_grip_command_.exportInterfaces(m_jointName, interfaces);
   interfaces.emplace_back(m_jointName, hardware_interface::HW_IF_POSITION,
                           &m_positionCommand);
   if (m_hasEffortCommand) {
@@ -328,6 +336,27 @@ OnRobotGripperSystem::on_export_command_interfaces() {
   return command_stop_gate_.export_interfaces(std::move(interfaces));
 }
 
+hardware_interface::return_type OnRobotGripperSystem::perform_command_mode_switch(
+    const std::vector<std::string> &start, const std::vector<std::string> &stop) {
+  if (conventional_claim_.perform_switch(start, stop)) {
+    // Discard the outgoing payload before a position-only controller can use it.
+    // A Stop already submitted for the outgoing controller still takes priority.
+    if (std::isfinite(m_positionState)) {
+      m_positionCommand = m_positionState;
+    }
+    m_retiredPositionCommand = m_positionCommand;
+    m_conventionalRecoveryGate = true;
+    // Keep the hold retired while allowing the new owner to repeat the previous goal.
+    m_commandSent = false;
+    m_effortCommand = 0.0;
+    m_conventionalSpeedPercentCommand = m_speedPercent;
+    m_forceConventionalCommand = false;
+    setNan(m_conventionalSequenceCommand);
+    internal_grip_command_.reset();
+  }
+  return hardware_interface::return_type::OK;
+}
+
 hardware_interface::CallbackReturn
 OnRobotGripperSystem::on_configure(const rclcpp_lifecycle::State &) {
   if (m_recoveryPending) return hardware_interface::CallbackReturn::ERROR;
@@ -344,7 +373,12 @@ OnRobotGripperSystem::on_configure(const rclcpp_lifecycle::State &) {
     config.realtime_period = m_realtimePeriod;
     config.realtime_command_timeout = m_realtimeTimeout;
     config.maximum_consecutive_failures = m_maximumConsecutiveFailures;
-    m_session = std::make_unique<onrobot::ParallelGripperSession>(config);
+    m_loggedFingerConfigurationAttempt = 0;
+    m_session = m_requestedFingers
+        ? std::make_unique<onrobot::ParallelGripperSession>(config, *m_requestedFingers)
+        : std::make_unique<onrobot::ParallelGripperSession>(config);
+    logFingerConfiguration(*m_session, m_loggedFingerConfigurationAttempt,
+                           rclcpp::get_logger("onrobot_gripper_system"));
     const auto initial_image = m_session->snapshot();
     const bool realtimeFirmwareCompatible =
         initial_image.firmware_qualification ==
@@ -387,6 +421,8 @@ OnRobotGripperSystem::on_configure(const rclcpp_lifecycle::State &) {
   } catch (const std::exception &i_error) {
     RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
                  "Failed to configure 2FG: %s", i_error.what());
+    if (const auto *configuration_error = dynamic_cast<const onrobot::FingerConfigurationError *>(&i_error))
+      logFingerConfigurationReport(configuration_error->report(), rclcpp::get_logger("onrobot_gripper_system"));
     m_session.reset();
     reset_read_cache();
     return hardware_interface::CallbackReturn::ERROR;
@@ -401,6 +437,8 @@ OnRobotGripperSystem::on_activate(const rclcpp_lifecycle::State &) {
   }
   try {
     m_session->activate();
+    logFingerConfiguration(*m_session, m_loggedFingerConfigurationAttempt,
+                           rclcpp::get_logger("onrobot_gripper_system"));
     recovery_lifecycle_active_ = true;
     const auto activation_image = m_session->snapshot();
     m_cachedState = static_cast<const onrobot::ParallelGripperState &>(
@@ -412,7 +450,10 @@ OnRobotGripperSystem::on_activate(const rclcpp_lifecycle::State &) {
     m_lastSentPositionM = m_positionCommand;
     m_lastSentEffortN = m_defaultForceN;
     m_commandSent = true;
+    m_lastRealtimeSequence = 0;
     m_pendingStopSessionSequence = 0;
+    m_pendingRealtimeStopToken = 0;
+    m_realtimeStopAck = 0;
     m_stopPending = false;
     m_recoveryPending = false;
     m_conventionalRecoveryGate = false;
@@ -426,6 +467,8 @@ OnRobotGripperSystem::on_activate(const rclcpp_lifecycle::State &) {
   } catch (const std::exception &i_error) {
     RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
                  "Failed to activate 2FG: %s", i_error.what());
+    if (const auto *configuration_error = dynamic_cast<const onrobot::FingerConfigurationError *>(&i_error))
+      logFingerConfigurationReport(configuration_error->report(), rclcpp::get_logger("onrobot_gripper_system"));
     reset_read_cache();
     return hardware_interface::CallbackReturn::ERROR;
   }
@@ -455,12 +498,30 @@ OnRobotGripperSystem::on_deactivate(const rclcpp_lifecycle::State &) {
 
 hardware_interface::return_type
 OnRobotGripperSystem::read(const rclcpp::Time &, const rclcpp::Duration &) {
+  if (m_requestedFingers && m_session)
+    logFingerConfiguration(*m_session, m_loggedFingerConfigurationAttempt,
+                           rclcpp::get_logger("onrobot_gripper_system"));
   if (!m_session) {
     return hardware_interface::return_type::ERROR;
   }
   const double previousFingerPosition = m_fingerPositionState;
   (void)m_session->trySnapshot(
-      m_cachedState, m_cachedIdentity, m_cachedVelocityCalibration, m_cachedRecovery);
+      m_cachedState, m_cachedIdentity, m_cachedVelocityCalibration, m_cachedRecovery,
+      m_cachedContacts);
+  const bool healthy = m_cachedState.session_state != onrobot::SessionState::Faulted;
+  const bool coherent = m_cachedContacts.sample_sequence == m_cachedState.sample_sequence &&
+      m_cachedContacts.received_at == m_cachedState.received_at;
+  const bool validInternal = healthy && coherent && m_cachedContacts.internal_span_valid &&
+      std::isfinite(m_cachedContacts.internal_span_mm);
+  m_internalSpanValidState = validInternal ? 1.0 : 0.0;
+  m_internalSpanState = validInternal
+      ? m_cachedContacts.internal_span_mm / 1000.0 : std::numeric_limits<double>::quiet_NaN();
+  m_internalLimitsValidState = healthy && m_cachedContacts.internal_limits_valid &&
+      std::isfinite(m_cachedContacts.minimum_internal_span_mm) &&
+      std::isfinite(m_cachedContacts.maximum_internal_span_mm) &&
+      m_cachedContacts.minimum_internal_span_mm < m_cachedContacts.maximum_internal_span_mm ? 1.0 : 0.0;
+  m_minimumInternalSpanState = m_cachedContacts.minimum_internal_span_mm / 1000.0;
+  m_maximumInternalSpanState = m_cachedContacts.maximum_internal_span_mm / 1000.0;
   (void)apply_snapshot(m_cachedState);
   if (m_recoveryPending) {
     auto recovery_lock = command_stop_gate_.try_lock();
@@ -482,6 +543,8 @@ OnRobotGripperSystem::read(const rclcpp::Time &, const rclcpp::Duration &) {
               onrobot_gripper_msgs::recovery::Result::Succeeded)) {
         m_stopPending = false;
         m_pendingStopSessionSequence = 0;
+        m_pendingRealtimeStopToken = 0;
+        m_realtimeStopAck = 0;
         m_lastSentPositionM = m_positionState;
         m_lastSentEffortN = m_defaultForceN;
         m_commandSent = true;
@@ -507,18 +570,39 @@ OnRobotGripperSystem::read(const rclcpp::Time &, const rclcpp::Duration &) {
 hardware_interface::return_type
 OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
   auto stop_lock = command_stop_gate_.try_lock();
-  if (!stop_lock.owns_lock()) return hardware_interface::return_type::OK;
+  if (!stop_lock.owns_lock()) {
+    // The manager owns the realtime slots. The executor shares this lock
+    // for the conventional Stop handle.
+    uint64_t sequence = 0;
+    if (!m_recoveryPending &&
+        (!std::isfinite(m_realtimeModeCommand) || m_realtimeModeCommand < 0.0) &&
+        decodeCommandSequence(m_realtimeSequenceCommand, sequence) &&
+        sequence != m_lastRealtimeSequence) {
+      // Reuse the current Stop fence if a Stop is already pending.
+      m_stopPending = true;
+      m_pendingRealtimeStopToken = sequence;
+      m_lastRealtimeSequence = sequence;
+      setNan(m_realtimeSequenceCommand);
+    }
+    return hardware_interface::return_type::OK;
+  }
   if (!m_session || !std::isfinite(m_positionCommand)) {
     if (!m_session) {
       return hardware_interface::return_type::ERROR;
     }
   }
-  const auto tryQueueStop = [this]() {
+  const auto tryQueueStop = [this](std::optional<uint64_t> realtimeSequence = std::nullopt) {
     uint64_t sessionSequence = 0;
     const auto admission = m_session->tryStop(sessionSequence);
-    if (admission == onrobot::CommandAdmission::Accepted) {
+    if (admission == onrobot::CommandAdmission::Accepted ||
+        (realtimeSequence && admission == onrobot::CommandAdmission::Busy)) {
       m_pendingStopSessionSequence = sessionSequence;
       m_stopPending = true;
+      if (realtimeSequence) {
+        m_pendingRealtimeStopToken = *realtimeSequence;
+        m_lastRealtimeSequence = *realtimeSequence;
+        setNan(m_realtimeSequenceCommand);
+      }
     }
     return admission;
   };
@@ -548,13 +632,11 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
       if (admission == onrobot::CommandAdmission::Busy) {
         return hardware_interface::return_type::OK;
       }
-      m_pendingStopSessionSequence = 0;
       RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
                    "Unable to queue 2FG Stop because the session is inactive");
       setNan(m_stopSequenceCommand);
       return hardware_interface::return_type::ERROR;
     }
-    m_stopPending = true;
     m_conventionalRecoveryGate = true;
     m_retiredPositionCommand = m_positionCommand;
     // Stop retires all intent exported before it. A controller must export a
@@ -593,6 +675,10 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
         m_recoverySdkSequence = sessionSequence;
         recovery_state_.accept(sequence);
         m_recoveryPending = true;
+        // Recovery owns the next SDK Stop and supersedes a local retry.
+        m_pendingRealtimeStopToken = 0;
+        m_realtimeStopAck = 0;
+        if (m_pendingStopSessionSequence == 0) m_stopPending = false;
         setNan(m_stopSequenceCommand);
       } else {
         RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
@@ -608,6 +694,12 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
     return hardware_interface::return_type::OK;
   }
   if (m_stopPending) {
+    // A zero sequence marks a Stop the SDK has yet to admit. Retry it even
+    // if the controller has written a newer realtime command.
+    if (m_pendingStopSessionSequence == 0) {
+      (void)tryQueueStop();
+      return hardware_interface::return_type::OK;
+    }
     // ParallelGripperSession stores the newest requested command image.  Do
     // not let the controller's hold or preempting target replace Stop before
     // the worker has applied it and reported the session idle.  Explicit
@@ -619,7 +711,12 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
         stopImage.active_mode != onrobot::ParallelControlMode::Idle) {
       return hardware_interface::return_type::OK;
     }
+    if (m_pendingRealtimeStopToken) {
+      m_realtimeStopAck = static_cast<double>(m_pendingRealtimeStopToken);
+      m_pendingRealtimeStopToken = 0;
+    }
     m_stopPending = false;
+    m_pendingStopSessionSequence = 0;
   }
   if (m_recoveryPending) {
     // Values observed while reconnecting are still pre-recovery intent. Keep
@@ -639,9 +736,8 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
       try {
         if (!std::isfinite(m_realtimeModeCommand) ||
             m_realtimeModeCommand < 0.0) {
-          if (tryQueueStop() != onrobot::CommandAdmission::Accepted) {
-            return hardware_interface::return_type::OK;
-          }
+          (void)tryQueueStop(sequence);
+          return hardware_interface::return_type::OK;
         } else {
           const auto mode = static_cast<int>(m_realtimeModeCommand);
           onrobot::CommandAdmission admission =
@@ -680,29 +776,27 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
                     m_realtimeTaskVelocityCommand * 1000.0}},
                 admittedSequence);
             break;
-          default:
-            if (tryQueueStop() != onrobot::CommandAdmission::Accepted) {
-              return hardware_interface::return_type::OK;
+          default: {
+            const auto stop = tryQueueStop(sequence);
+            if (stop == onrobot::CommandAdmission::Accepted ||
+                stop == onrobot::CommandAdmission::Busy) {
+              RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
+                           "Rejected unknown realtime mode %d. Stop requested",
+                           mode);
             }
-            m_lastRealtimeSequence = sequence;
-            setNan(m_realtimeSequenceCommand);
-            RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
-                         "Rejected unknown realtime mode %d; Stop queued",
-                         mode);
             return hardware_interface::return_type::OK;
+          }
           }
           if (admission == onrobot::CommandAdmission::Busy) {
             return hardware_interface::return_type::OK;
           }
           if (admission != onrobot::CommandAdmission::Accepted) {
-            const auto stop = tryQueueStop();
+            const auto stop = tryQueueStop(sequence);
             m_realtimeRejection.report(rclcpp::get_logger("onrobot_gripper_system"),
                 admission, stop, m_model, m_cachedState, m_cachedIdentity,
                 m_realtimeTaskPositionCommand, m_realtimeTaskVelocityCommand,
                 m_realtimeForceCommand);
-            if (stop != onrobot::CommandAdmission::Accepted) {
-              return hardware_interface::return_type::OK;
-            }
+            return hardware_interface::return_type::OK;
           } else {
             m_realtimeRejection.reset();
           }
@@ -713,11 +807,7 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
         RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
                      "Rejected realtime command; Stop requested: %s",
                      i_error.what());
-        if (tryQueueStop() != onrobot::CommandAdmission::Accepted) {
-          return hardware_interface::return_type::OK;
-        }
-        m_lastRealtimeSequence = sequence;
-        setNan(m_realtimeSequenceCommand);
+        (void)tryQueueStop(sequence);
         return hardware_interface::return_type::OK;
       }
     }
@@ -739,8 +829,26 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
     // This is a one-shot intent marker, not a persistent numeric identity.
     // The next valid conventional target must be sent even when its numeric
     // values equal the preceding goal.
+    if (!internal_grip_command_.prepare(
+            m_positionCommand, m_positionState, m_internalSpanState,
+            m_internalSpanValidState == 1 && m_internalLimitsValidState == 1,
+            m_minimumInternalSpanState, m_maximumInternalSpanState,
+            m_minimumTaskApertureState, m_maximumTaskApertureState)) {
+      m_conventionalSequenceCommand = -m_conventionalSequenceCommand;
+      m_positionCommand = m_positionState;
+      m_forceConventionalCommand = false;
+      RCLCPP_ERROR(rclcpp::get_logger("onrobot_gripper_system"),
+                   "Rejected conventional grip direction or internal span");
+      return hardware_interface::return_type::OK;
+    }
     m_forceConventionalCommand = true;
+  } else if (conventional_claim_.active()) {
+    return hardware_interface::return_type::OK;
   }
+  // Internal payloads are one-shot goals, never inferred from a retained
+  // internal target or a legacy external-position output after Stop/recovery.
+  if (internal_grip_command_.internal() && !m_forceConventionalCommand)
+    return hardware_interface::return_type::OK;
   if (!std::isfinite(m_positionCommand)) {
     m_forceConventionalCommand = false;
     return hardware_interface::return_type::ERROR;
@@ -828,9 +936,12 @@ OnRobotGripperSystem::write(const rclcpp::Time &, const rclcpp::Duration &) {
     m_retiredPositionCommand = 0.0;
   }
   uint64_t admittedSequence = 0;
-  const auto admission = m_session->tryCommand(
-      onrobot::ParallelGripCommand{apertureMm, force, speedPercent},
-      admittedSequence);
+  const auto admission = internal_grip_command_.internal()
+      ? m_session->tryCommand(onrobot::GripType::Internal,
+            onrobot::ParallelGripCommand{internal_grip_command_.target() * 1000.0,
+                                         force, speedPercent}, admittedSequence)
+      : m_session->tryCommand(onrobot::ParallelGripCommand{apertureMm, force, speedPercent},
+                              admittedSequence);
   if (admission == onrobot::CommandAdmission::Busy) {
     return hardware_interface::return_type::OK;
   }
@@ -1104,6 +1215,12 @@ bool OnRobotGripperSystem::apply_snapshot(
 }
 
 void OnRobotGripperSystem::reset_read_cache() {
+  m_cachedContacts = {};
+  m_internalSpanValidState = 0.0;
+  m_internalLimitsValidState = 0.0;
+  setNan(m_internalSpanState);
+  setNan(m_minimumInternalSpanState);
+  setNan(m_maximumInternalSpanState);
   m_realtimeRejection.reset();
   m_cachedState = {};
   m_cachedIdentity = {};
@@ -1126,6 +1243,11 @@ void OnRobotGripperSystem::reset_read_cache() {
   m_lastTaskPositionM = 0.0;
   m_lastReceivedAt = {};
   m_lastSampleSequence = 0;
+  setNan(m_realtimeSequenceCommand);
+  m_pendingStopSessionSequence = 0;
+  m_stopPending = false;
+  m_pendingRealtimeStopToken = 0;
+  m_realtimeStopAck = 0;
   m_recoveryPending = false;
   m_conventionalRecoveryGate = false;
 }
@@ -1133,9 +1255,9 @@ void OnRobotGripperSystem::reset_read_cache() {
 bool OnRobotGripperSystem::has_command_interface(
     const std::string &i_name) const {
   const auto task = std::find_if(
-      m_info.joints.begin(), m_info.joints.end(),
+      m_info.gpios.begin(), m_info.gpios.end(),
       [this](const auto &joint) { return joint.name == m_jointName; });
-  return task != m_info.joints.end() &&
+  return task != m_info.gpios.end() &&
          std::any_of(task->command_interfaces.begin(),
                      task->command_interfaces.end(),
                      [&i_name](const auto &interface) {
@@ -1146,9 +1268,9 @@ bool OnRobotGripperSystem::has_command_interface(
 bool OnRobotGripperSystem::has_state_interface(
     const std::string &i_name) const {
   const auto task = std::find_if(
-      m_info.joints.begin(), m_info.joints.end(),
+      m_info.gpios.begin(), m_info.gpios.end(),
       [this](const auto &joint) { return joint.name == m_jointName; });
-  return task != m_info.joints.end() && has_state_interface(*task, i_name);
+  return task != m_info.gpios.end() && has_state_interface(*task, i_name);
 }
 
 bool OnRobotGripperSystem::has_state_interface(
@@ -1160,6 +1282,7 @@ bool OnRobotGripperSystem::has_state_interface(
 }
 
 bool OnRobotGripperSystem::parse_parameters() {
+  m_requestedFingers = fingerConfigurationRequest(m_info);
   const auto model = parameterOr(m_info, "model", "2fg7");
   if (model == "2fg7") {
     m_model = onrobot::Model::TwoFG7;

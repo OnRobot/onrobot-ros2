@@ -11,9 +11,9 @@ namespace onrobot_gripper_rviz_plugins {
 
 /// Whether a GripperState sample contains a usable force measurement.
 ///
-/// A device with force feedback can still report invalid or old measurements.
-/// These cases are separate from RG and 3FG models, which do not supply a
-/// measured force in newtons through this interface.
+/// A state source with force feedback can still report invalid or old samples.
+/// RG simulation can supply measured force in newtons; physical and fake RG
+/// report it unavailable. 3FG force percentages are not measurements in newtons.
 enum class ForceSampleQuality : std::uint8_t {
   Valid,
   Invalid,
@@ -65,18 +65,42 @@ public:
   explicit ForceHistoryBuffer(std::size_t i_max_samples = 1800)
       : m_max_samples(std::max<std::size_t>(1, i_max_samples)) {}
 
-  void clear() noexcept { m_samples.clear(); }
+  void clear() noexcept {
+    m_samples.clear();
+    m_last_stamp_ns = 0;
+  }
 
   bool append(ForceHistorySample i_sample) {
+    if (i_sample.stamp_ns > 0 && m_last_stamp_ns > 0 &&
+        i_sample.stamp_ns < m_last_stamp_ns) {
+      i_sample.clock_rollback_before = true;
+    }
+    // Duplicate physical samples still carry the playback clock. Keep its
+    // latest timestamp so a one-sample recording can loop back to its start.
+    if (i_sample.stamp_ns > 0) m_last_stamp_ns = i_sample.stamp_ns;
     if (!m_samples.empty()) {
       const auto &last = m_samples.back();
-      if (i_sample.sequence != 0 &&
-          i_sample.sequence == last.sequence) {
-        return false;
+      const bool repeated_measurement =
+          i_sample.sequence != 0 && i_sample.sequence == last.sequence &&
+          !i_sample.clock_rollback_before;
+      if (repeated_measurement) {
+        // State events can arrive without a new physical measurement. Keep
+        // their publication timestamps, but age the force from its original
+        // receipt and never revive an expired value on the same sequence.
+        i_sample.received_steady_ns = last.received_steady_ns;
+        i_sample.force_fresh = i_sample.force_fresh && last.force_fresh;
       }
-      if (i_sample.stamp_ns > 0 && last.stamp_ns > 0 &&
-          i_sample.stamp_ns < last.stamp_ns) {
-        i_sample.clock_rollback_before = true;
+      if (repeated_measurement &&
+          forceSampleQuality(i_sample) == forceSampleQuality(last) &&
+          i_sample.grip_detected == last.grip_detected &&
+          i_sample.active_mode == last.active_mode &&
+          i_sample.connection_state == last.connection_state &&
+          i_sample.fault_source == last.fault_source &&
+          i_sample.fault_code == last.fault_code) {
+        // Repeated measurements do not refresh receipt time. Quality and
+        // state transitions still need a gap or marker, even on the same
+        // physical sequence (for example when feedback becomes unavailable).
+        return false;
       }
     }
     m_samples.push_back(i_sample);
@@ -116,6 +140,7 @@ public:
 
 private:
   std::size_t m_max_samples;
+  std::int64_t m_last_stamp_ns{0};
   std::deque<ForceHistorySample> m_samples;
 };
 /// @endcond

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find onrobot_gripper_description)/urdf/quick_changer.xacro"/>
 
   <!-- ================= Xacro arguments ================= -->
 
@@ -19,6 +20,7 @@
   <xacro:arg name="finger_effort" default="140"/>
   <xacro:arg name="finger_velocity" default="0.45"/>
   <xacro:arg name="backend" default="real"/>
+  <xacro:arg name="fake_motion_mode" default="instant"/>
   <xacro:arg name="fake_motion_speed_m_s" default="0.0"/>
   <xacro:arg name="fake_stall" default="0"/>
   <xacro:arg name="isaac_joint_commands_topic" default="isaac_joint_commands"/>
@@ -39,7 +41,10 @@
   <xacro:arg name="write_timeout_ms" default="1000"/>
 
   <xacro:macro name="onrobot_2fg7"
-               params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' include_ros2_control:=true">
+               params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' include_ros2_control:=true fingertip_material:='$(arg fingertip_material)' fingertip_orientation:='$(arg fingertip_orientation)' use_standard_fingertips:='$(arg use_standard_fingertips)' robot_side_qc:='$(arg robot_side_qc)'">
+    <!-- Instance-local choices; legacy arguments remain defaults only. -->
+    <xacro:property name="fingertip_orientation" value="${dict(inward='inwards', inwards='inwards', outward='outwards', outwards='outwards')[fingertip_orientation]}" lazy_eval="false"/>
+    <xacro:property name="fingertip_material" value="${dict(silicone='silicone', aluminum='aluminum')[fingertip_material]}" lazy_eval="false"/>
     <xacro:if value="${parent != ''}">
       <joint name="${prefix}mount_joint" type="fixed">
         <parent link="${parent}"/>
@@ -55,19 +60,19 @@
     <!-- ================= Fingertip friction values ================= -->
 
     <!-- Silicone fingertip friction -->
-    <xacro:if value="${'$(arg fingertip_material)' == 'silicone'}">
+    <xacro:if value="${fingertip_material == 'silicone'}">
       <xacro:property name="fingertip_mu" value="0.4"/>
     </xacro:if>
 
     <!-- Aluminum fingertip friction -->
-    <xacro:if value="${'$(arg fingertip_material)' == 'aluminum'}">
+    <xacro:if value="${fingertip_material == 'aluminum'}">
       <xacro:property name="fingertip_mu" value="0.15"/>
     </xacro:if>
 
     <!-- ================= Fingertip material + orientation collision values ================= -->
 
     <!-- Silicone + outwards -->
-    <xacro:if value="${'$(arg fingertip_material)' == 'silicone' and '$(arg fingertip_orientation)' == 'outwards'}">
+    <xacro:if value="${fingertip_material == 'silicone' and fingertip_orientation == 'outwards'}">
       <xacro:property name="fingertip_top_collision_xyz" value="0.027 0 0.0085"/>
       <xacro:property name="fingertip_top_collision_rpy" value="0 0 0"/>
       <xacro:property name="fingertip_top_collision_size" value="0.038 0.034 0.007"/>
@@ -78,7 +83,7 @@
     </xacro:if>
 
     <!-- Silicone + inwards -->
-    <xacro:if value="${'$(arg fingertip_material)' == 'silicone' and '$(arg fingertip_orientation)' == 'inwards'}">
+    <xacro:if value="${fingertip_material == 'silicone' and fingertip_orientation == 'inwards'}">
       <xacro:property name="fingertip_top_collision_xyz" value="0.027 0 -0.0085"/>
       <xacro:property name="fingertip_top_collision_rpy" value="0 0 0"/>
       <xacro:property name="fingertip_top_collision_size" value="0.038 0.034 0.007"/>
@@ -89,7 +94,7 @@
     </xacro:if>
 
     <!-- Aluminum + outwards -->
-    <xacro:if value="${'$(arg fingertip_material)' == 'aluminum' and '$(arg fingertip_orientation)' == 'outwards'}">
+    <xacro:if value="${fingertip_material == 'aluminum' and fingertip_orientation == 'outwards'}">
       <xacro:property name="fingertip_top_collision_xyz" value="0.027 0 0.0085"/>
       <xacro:property name="fingertip_top_collision_rpy" value="0 0 0"/>
       <xacro:property name="fingertip_top_collision_size" value="0.036 0.032 0.005"/>
@@ -100,7 +105,7 @@
     </xacro:if>
 
     <!-- Aluminum + inwards -->
-    <xacro:if value="${'$(arg fingertip_material)' == 'aluminum' and '$(arg fingertip_orientation)' == 'inwards'}">
+    <xacro:if value="${fingertip_material == 'aluminum' and fingertip_orientation == 'inwards'}">
       <xacro:property name="fingertip_top_collision_xyz" value="0.027 0 -0.0085"/>
       <xacro:property name="fingertip_top_collision_rpy" value="0 0 0"/>
       <xacro:property name="fingertip_top_collision_size" value="0.036 0.032 0.005"/>
@@ -113,14 +118,14 @@
     <!-- ================= Fingertip visual orientation ================= -->
 
     <!-- Outwards visual orientation -->
-    <xacro:if value="${'$(arg fingertip_orientation)' == 'outwards'}">
+    <xacro:if value="${fingertip_orientation == 'outwards'}">
       <xacro:property name="fingertip_yaw" value="0"/>
       <xacro:property name="fingertip_pitch" value="${x_half_pi}"/>
       <xacro:property name="fingertip_roll" value="0"/>
     </xacro:if>
 
     <!-- Inwards visual orientation -->
-    <xacro:if value="${'$(arg fingertip_orientation)' == 'inwards'}">
+    <xacro:if value="${fingertip_orientation == 'inwards'}">
       <xacro:property name="fingertip_yaw" value="${x_pi}"/>
       <xacro:property name="fingertip_pitch" value="-${x_half_pi}"/>
       <xacro:property name="fingertip_roll" value="0"/>
@@ -130,12 +135,12 @@
 
     <xacro:macro name="fingertip_inertial">
       <!-- Original silicone fingertip values -->
-      <xacro:if value="${'$(arg fingertip_material)' == 'silicone'}">
+      <xacro:if value="${fingertip_material == 'silicone'}">
         <inertial>
           <origin
-            xyz="0.0183615920325445 -2.11640405324973E-06 0.00586622571869662"
-            rpy="${x_pi} 0 0" />
-          <mass value="0.0328042666854099" />
+            xyz="0.0183615920325445 ${-2.11640405324973E-06 * (1 if fingertip_orientation == 'outwards' else -1)} ${0.00586622571869662 * (1 if fingertip_orientation == 'outwards' else -1)}"
+            rpy="${x_pi if fingertip_orientation == 'outwards' else 0} 0 0" />
+          <mass value="0.028" />
           <inertia
             ixx="2.83649048895101E-06"
             ixy="-1.25101536754435E-09"
@@ -147,12 +152,12 @@
       </xacro:if>
 
       <!-- Aluminum fingertip values from the corrected aluminum URDF -->
-      <xacro:if value="${'$(arg fingertip_material)' == 'aluminum'}">
+      <xacro:if value="${fingertip_material == 'aluminum'}">
         <inertial>
           <origin
-            xyz="0.016127 -2.6011E-06 0.0052419"
-            rpy="${x_pi} 0 0" />
-          <mass value="0.026518" />
+            xyz="0.016127 ${-2.6011E-06 * (1 if fingertip_orientation == 'outwards' else -1)} ${0.0052419 * (1 if fingertip_orientation == 'outwards' else -1)}"
+            rpy="${x_pi if fingertip_orientation == 'outwards' else 0} 0 0" />
+          <mass value="0.028" />
           <inertia
             ixx="2.1707E-06"
             ixy="-1.2452E-09"
@@ -167,11 +172,12 @@
     <!-- ================= Base link ================= -->
 
     <link name="${prefix}base_link">
+      <xacro:if value="${robot_side_qc}">
       <inertial>
         <origin
           xyz="-0.000250068281809191 -0.000120249294815739 0.0604924064083801"
           rpy="0 0 0" />
-        <mass value="1.01367380846164" />
+        <mass value="1.07414149767850058" />
         <inertia
           ixx="0.000795915432608799"
           ixy="-9.38022824934476E-08"
@@ -180,6 +186,10 @@
           iyz="-2.27483342631346E-07"
           izz="0.000969771607586708" />
       </inertial>
+      </xacro:if>
+      <xacro:unless value="${robot_side_qc}">
+        <xacro:onrobot_qc_tool_inertial model="2fg7"/>
+      </xacro:unless>
 
       <visual>
         <origin 
@@ -196,25 +206,34 @@
       </visual>
 
       <collision>
-        <origin xyz="0 0 0.0561" rpy="0 0 0" />
+        <origin xyz="0 0 0.0635225" rpy="0 0 0" />
         <geometry>
-          <box size="0.09 0.071 0.11449" />
+          <box size="0.09 0.071 0.099645" />
         </geometry>
         <material name="">
           <color rgba="0.0 0.0 1.0 0.25"/>
         </material>
       </collision>
+      <xacro:onrobot_qc_tool_housing xyz="0 0 0.0001"/>
+      <xacro:if value="${robot_side_qc}">
+        <visual name="robot_side_qc">
+          <origin xyz="0 0 0.01394" rpy="0 0 0"/>
+            <geometry>
+              <xacro:if value="${'$(arg visual_detail)' == 'low'}">
+                <mesh filename="$(arg mesh_path)/robot_side_qc_low.dae"/>
+              </xacro:if>
+              <xacro:unless value="${'$(arg visual_detail)' == 'low'}">
+                <mesh filename="$(arg mesh_path)/robot_side_qc.dae"/>
+              </xacro:unless>
+            </geometry>
+        </visual>
+        <collision name="robot_side_qc">
+          <origin xyz="0 0 0.0001" rpy="0 0 0"/>
+          <geometry><mesh filename="$(arg mesh_path)/robot_side_qc.STL"/></geometry>
+        </collision>
+      </xacro:if>
     </link>
-
-    <!-- ================= Task aperture coordinate ================= -->
-
-    <link name="${prefix}task_aperture_link"/>
-    <joint name="${prefix}grip_stroke" type="prismatic">
-      <parent link="${prefix}base_link" />
-      <child link="${prefix}task_aperture_link" />
-      <axis xyz="1 0 0" />
-      <limit lower="0" upper="$(arg task_aperture)" effort="$(arg finger_effort)" velocity="$(arg finger_velocity)" />
-    </joint>
+    <xacro:onrobot_qc_tool_mount prefix="${prefix}" parent="${prefix}base_link" xyz="0 0 0.0137"/>
 
     <!-- ================= Right finger base ================= -->
 
@@ -260,7 +279,7 @@
 
     <!-- ================= Right fingertip ================= -->
 
-    <xacro:if value="$(arg use_standard_fingertips)">
+    <xacro:if value="${use_standard_fingertips}">
     <link name="${prefix}right_fingertip_link">
 
       <xacro:fingertip_inertial />
@@ -270,7 +289,7 @@
           xyz="0 0 0"
           rpy="${fingertip_yaw} ${fingertip_pitch} ${fingertip_roll}" />
         <geometry>
-          <mesh filename="$(arg mesh_path)/$(arg fingertip_material)_fingertip_link.dae" />
+          <mesh filename="$(arg mesh_path)/${fingertip_material}_fingertip_link.dae" />
         </geometry>
       </visual>
 
@@ -304,7 +323,7 @@
       <child link="${prefix}right_finger_mount" />
     </joint>
 
-    <xacro:if value="$(arg use_standard_fingertips)">
+    <xacro:if value="${use_standard_fingertips}">
     <joint name="${prefix}right_fingertip_joint" type="fixed">
       <origin xyz="0 0 0" rpy="0 0 0" />
       <parent link="${prefix}right_finger_mount" />
@@ -360,7 +379,7 @@
 
     <!-- ================= Left fingertip ================= -->
 
-    <xacro:if value="$(arg use_standard_fingertips)">
+    <xacro:if value="${use_standard_fingertips}">
     <link name="${prefix}left_fingertip_link">
 
       <xacro:fingertip_inertial />
@@ -370,7 +389,7 @@
           xyz="0 0 0"
           rpy="${fingertip_yaw} ${fingertip_pitch} ${fingertip_roll}" />
         <geometry>
-          <mesh filename="$(arg mesh_path)/$(arg fingertip_material)_fingertip_link.dae" />
+          <mesh filename="$(arg mesh_path)/${fingertip_material}_fingertip_link.dae" />
         </geometry>
       </visual>
 
@@ -404,7 +423,7 @@
       <child link="${prefix}left_finger_mount" />
     </joint>
 
-    <xacro:if value="$(arg use_standard_fingertips)">
+    <xacro:if value="${use_standard_fingertips}">
     <joint name="${prefix}left_fingertip_joint" type="fixed">
       <origin xyz="0 0 0" rpy="0 0 0" />
       <parent link="${prefix}left_finger_mount" />
@@ -414,7 +433,7 @@
 
     <!-- ================= Gazebo fingertip friction ================= -->
 
-    <xacro:if value="$(arg use_standard_fingertips)">
+    <xacro:if value="${use_standard_fingertips}">
     <gazebo reference="${prefix}right_fingertip_link">
       <mu1>${fingertip_mu}</mu1>
       <mu2>${fingertip_mu}</mu2>
@@ -439,6 +458,7 @@
         read_timeout_ms="$(arg read_timeout_ms)"
         write_timeout_ms="$(arg write_timeout_ms)"
         task_aperture="$(arg task_aperture)"
+        fake_motion_mode="$(arg fake_motion_mode)"
         fake_motion_speed_m_s="$(arg fake_motion_speed_m_s)"
         fake_stall="$(arg fake_stall)"
         isaac_joint_commands_topic="$(arg isaac_joint_commands_topic)"

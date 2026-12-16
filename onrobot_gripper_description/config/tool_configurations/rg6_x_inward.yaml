@@ -1,0 +1,11 @@
+schema_version: 1
+kind: standard
+name: rg6_x_inward
+revision: 1
+model: rg6
+mounting: inward
+fingertip: x_rubber
+planning_profile: ../planning_profiles/rg6_x_inward.yaml
+resources:
+  fingertip_visual: ../../../onrobot_rg6/meshes/fingertip_x_link.dae
+  fingertip_collision: ../../../onrobot_rg6/meshes/fingertip_x_link.STL

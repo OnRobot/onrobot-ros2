@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<robot name="onrobot_hex" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="variant" default="E"/>
+  <xacro:arg name="quick_changer" default="none"/>
+  <xacro:arg name="qc_mass_kg" default="0"/>
+  <xacro:arg name="prefix" default=""/>
+  <xacro:include filename="onrobot_hex_macro.xacro"/>
+  <xacro:onrobot_hex variant="$(arg variant)" quick_changer="$(arg quick_changer)"
+                   qc_mass_kg="$(arg qc_mass_kg)" prefix="'$(arg prefix)'"/>
+</robot>

@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<robot name="onrobot_vgc10" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="configuration" default=""/>
+  <xacro:arg name="prefix" default=""/>
+  <xacro:arg name="parent" default=""/>
+  <xacro:arg name="origin_xyz" default="0 0 0"/>
+  <xacro:arg name="origin_rpy" default="0 0 0"/>
+  <xacro:include filename="onrobot_vgc10_macro.xacro"/>
+  <xacro:onrobot_vgc10 configuration="$(arg configuration)" prefix="$(arg prefix)"
+                    parent="$(arg parent)" origin_xyz="$(arg origin_xyz)" origin_rpy="$(arg origin_rpy)"/>
+</robot>

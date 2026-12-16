@@ -1,14 +1,20 @@
 # Connect to and move an OnRobot gripper
 
-This guide starts one gripper, opens RViz, and gives you an Open/Close control.
-You need the gripper model, a TCP endpoint or USB/RS-485 device, the supplied
-Tool API runtime and development packages, and a ROS 2 Jazzy workspace
-containing this repository.
+Open and close a 2FG7, 2FG14, RG2, RG6 or RG2-FT in RViz. Start with
+unloaded fake motion. You do not need a gripper, a Compute Box or Isaac Sim.
 
-This release supports **2FG7**, **2FG14**, **RG2**, and **RG6** on Ubuntu 24.04
-amd64. The same launch file provides 3FG models and conventional diameter
-control for evaluation only. The 3FG launch does not include RTU,
-fake, Isaac, or realtime control.
+You need:
+
+- Ubuntu 24.04 on amd64, with ROS 2 Jazzy and this repository in a workspace.
+- The matching Tool API runtime and development packages.
+
+[Install and build](#2-install-the-tool-api-and-build-the-workspace), then
+[start the showcase](#3-start-the-showcase). If you already built and sourced
+the release workspace, go straight to the showcase.
+For hardware, first [prepare safely](#1-prepare-safely) and find the device's
+TCP address and port or its supported USB/RS-485 device path. RG2-FT uses TCP.
+See [supported and evaluation models](docs/supported-devices.md) for other tools,
+including the 3FG diameter-control examples.
 
 ## 1. Prepare safely
 
@@ -25,10 +31,13 @@ diameter limits or visualization.
 
 ## 2. Install the Tool API and build the workspace
 
-Install both supplied Tool API packages. The runtime package contains the
-shared library; the development package contains the public headers and CMake
-configuration required to build the ROS hardware plugin. Run this from the
-directory containing only the two supplied `.deb` files:
+Download the matching packages from [OnRobot Tool API releases](https://github.com/OnRobot/onrobot-tool-api/releases). The runtime package contains the shared library. The development package
+contains the public headers and CMake configuration needed to build the ROS
+hardware plugin.
+
+The two packages must have the same version and architecture. For a fully offline
+installation, their declared dependencies must already be installed. From the
+directory containing only the two `.deb` files, run:
 
 ```bash
 sudo apt install \
@@ -36,70 +45,85 @@ sudo apt install \
   ./libonrobot-tool-api-dev_*_amd64.deb
 ```
 
-The runtime and development packages must have the same version and
-architecture. For a fully offline installation, the packages'
-declared dependencies must already be installed. Do not continue unless both
-local packages install successfully.
+Do not continue unless both local packages install successfully.
 
-The supplied bundle includes the matching `onrobot-isaac-sim` asset dependency.
-For separate source checkouts, also provide that repository as described in
-the [Isaac asset dependency](onrobot_gripper_isaac/README.md#asset-dependency).
+Clone the matching Isaac Sim repository and fetch its Git LFS assets. See the [Isaac asset dependency](onrobot_gripper_isaac/README.md#asset-dependency).
+
+If dependencies were supplied as an offline overlay, source that overlay before
+building. Do not run `rosdep install` in an offline environment unless its
+dependency bundle is already available.
 
 From the workspace root:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-rosdep install --from-paths src --ignore-src -r -y \
+```
+
+If dependencies are not already provisioned, install them:
+
+```bash
+rosdep install --from-paths src/onrobot-ros2 --ignore-src -r -y \
   --skip-keys onrobot_tool_api
+```
+
+With the required dependencies available, build and source the workspace:
+
+```bash
 colcon build --base-paths src/onrobot-ros2 --packages-up-to onrobot_ros2 \
   --symlink-install --cmake-args -DBUILD_TESTING=OFF
 source install/setup.bash
 ```
 
-The skipped key is the Tool API that was installed in the previous
-step; it is not downloaded through rosdep. If dependencies were supplied as an
-offline overlay, source that overlay before building. Do not run
-`rosdep install` in an offline environment unless its dependency bundle is
-already available.
+The skipped key is the Tool API installed in the previous step. It is not
+downloaded through rosdep.
 
 Developers with the full checkout can enable tests with `-DBUILD_TESTING=ON`.
 
 ## 3. Start the showcase
 
-First verify the workspace without hardware:
+Choose one launch model: `2fg7`, `2fg14`, `rg2`, `rg6` or `rg2ft` (RG2-FT).
+In a terminal with the workspace sourced, set `MODEL` to that value:
 
 ```bash
+MODEL=2fg7
 ros2 launch onrobot_gripper_demos showcase.launch.py \
-  model:=2fg7 backend:=fake control:=conventional start_rviz:=true
+  model:="$MODEL" backend:=fake control:=conventional start_rviz:=true
 ```
 
-Wait for the fake panel to report live state, then stop that launch with
-`Ctrl+C` before opening a real device connection.
+When the panel reports live state, click **Open** and wait for the goal to
+finish. Click **Close**, wait, then click **Open** again. Both fingers should
+move together. The reported opening should decrease, then increase. The fake
+backend tests commands and motion feedback, not grip force or contact. For
+RG2-FT it does not generate fingertip or IMU readings either.
+Use `Ctrl+C` to stop this launch. You can finish here without connecting hardware.
 
 The Compute Box default TCP address is `192.168.1.1`, port `502`. Configure
 your computer's Ethernet interface on the same subnet, with a different unused
 address. If the Compute Box address was changed, use its configured address.
-Replace the model below with the connected gripper:
+Replace `2fg7` with the model physically connected to that Compute Box:
 
 ```bash
 ros2 launch onrobot_gripper_demos showcase.launch.py \
-  model:=2fg7 host:=192.168.1.1 port:=502 \
+  model:=2fg7 backend:=real host:=192.168.1.1 port:=502 \
   control:=conventional start_rviz:=true
 ```
 
 RViz opens with the control panel selected by `control`. No manual panel setup
 is required.
 
-Valid model values are:
+Choose the `model` value for your showcase:
 
 | Model | Conventional RViz control | Realtime RViz control |
 |---|---|---|
-| `2fg7` | Open, Close, target aperture | Position and velocity |
-| `2fg14` | Open, Close, target aperture | Position and velocity |
+| `2fg7`, `2fg14` | Open, Close, target aperture; configured internal or external grip | Position, velocity and external closing-force approaches on compatible hardware |
 | `rg2` | Open, Close, target aperture | Position and mechanism-angular velocity |
 | `rg6` | Open, Close, target aperture | Position and mechanism-angular velocity |
-| `3fg15` | Open/Maximum, Close/Minimum, target diameter | Not implemented |
-| `3fg25` | Open/Maximum, Close/Minimum, target diameter | Not implemented |
+| `rg2ft` | Open, Close, target fingertip opening | Position, mechanism angular velocity and closing force after contact on hardware or Isaac |
+| `3fg15`, `3fg25` (evaluation only) | External/internal Move and Grip, force percentage, Stop | Not implemented |
+| `vg10`, `vgc10` | Grip, Idle and Release (evaluation only) | Not implemented |
+
+VGP20 and HEX have separate launches. See [evaluation tools](docs/supported-devices.md#evaluation-only)
+for their entry points.
 
 For a three-finger gripper, include its actual fingertip position:
 
@@ -137,7 +161,7 @@ Wait until the RViz panel reports a connected/live state and enables its
 buttons. Do not press a motion button while it still says that limits or state
 are unavailable.
 
-For 2FG7, 2FG14, RG2, and RG6:
+For 2FG7, 2FG14, RG2, RG6 and RG2-FT:
 
 1. Click **Open** to command the live maximum aperture.
 2. Click **Close** to command the live minimum aperture.
@@ -151,9 +175,17 @@ maximum aperture speed in m/s before clicking Open, Close or Send target. See th
 
 For 3FG15 and 3FG25:
 
-1. Click **Open / Maximum** to command the live maximum external diameter.
-2. Click **Close / Minimum** to command the live minimum external diameter.
-3. Use **Send target** for an intermediate external diameter.
+1. Select **External grip** or **Internal grip**, then choose the target diameter
+   and force percentage.
+2. Use **Move to target** to position the fingers, or **Grip** to grip in the
+   selected direction. **Open / Maximum** and **Close / Minimum** are Move commands.
+3. Use **Stop** to interrupt motion.
+
+The [3FG Isaac backend](onrobot_gripper_isaac/README.md#3fg15-and-3fg25-unloaded-motion)
+supports unloaded Move only; Grip and the force setting are disabled there.
+
+See the [3FG control guide](onrobot_gripper_controllers/README.md#three-finger-conventional-control)
+for command examples and feedback details.
 
 The controls use limits reported by the connected device. They do not assume a
 range from the model name. Custom fingers and fingertip mounting can change the
@@ -174,8 +206,9 @@ capacity for other setups.
 
 ## 5. Use realtime position and velocity control
 
-Stop the conventional launch first. Realtime control is implemented for all
-four parallel grippers. This USB example requests **200 Hz at all three stages**:
+Stop the conventional launch first. Use TCP for RG2-FT; see its
+[realtime setup](onrobot_rg2ft/README.md#control-the-gripper). For 2FG7,
+2FG14, RG2 and RG6, this USB example requests **200 Hz at all three stages**:
 
 ```bash
 ros2 launch onrobot_gripper_demos showcase.launch.py \
@@ -237,10 +270,15 @@ finger angle in radians. If the displayed aperture does not match the physical
 contact-surface gap, verify the fingertip offset configured in the gripper; do
 not compensate the value again in ROS.
 
-The Tool API checks firmware compatibility before allowing realtime control.
-Use firmware at or above the model's supported minimum. Realtime force feedback follows the device
-sign convention: closing is negative and opening is positive, while force
-targets remain positive for a closing grip. Conventional control also provides
+Use firmware that supports the control mode you select. For RG2-FT, the
+launch checks for fresh motion feedback. It cannot verify the force-control
+firmware revision. See the [RG2-FT guide](onrobot_rg2ft/README.md) for the
+tested firmware and how to check a grip.
+
+For the 2FG signed force reading, closing is negative and opening is positive.
+The RG2-FT panel shows **Closing force** as positive compression, averaged
+over the usable fingertips.
+A closing force target is positive. Conventional control also provides
 Open, Close and Send target buttons. Do not add a finger offset to task feedback: task aperture
 comes from the configured finger profile, while the separate mechanism
 coordinate remains finger-independent. For closing-force grips on compatible
@@ -256,12 +294,19 @@ another setup tool manages that setting.
 
 ## 6. Stop and recover
 
-Conventional motion can be cancelled through its standard action. Realtime
-motion has an explicit Stop service:
+On the shared conventional panel, click **Stop** to interrupt motion, even
+after the action reports success. If the gripper holds a load, support it
+first. Check for standstill; a Stop response is not a safety stop or proof
+that the fingers have stopped. An action client can also cancel its active goal.
+
+For realtime motion use **Center / stop** or the Stop service:
 
 ```bash
 ros2 service call /realtime_controller/stop std_srvs/srv/Trigger '{}'
 ```
+
+The service queues Stop. RViz waits for confirmation before enabling motion.
+For another client, follow [Stop before starting another move](docs/reference/messages.md#stop-before-starting-another-move).
 
 If a communication fault remains active, request a reconnect:
 
@@ -283,7 +328,7 @@ with `ros2 control list_controllers` and device state on `/diagnostics`.
 finger mounting. A mismatch intentionally fails before commands are accepted.
 
 **Buttons remain disabled:** live state or live limits have not arrived. Do not
-work around this by guessing endpoints; inspect `/joint_states` and, for 3FG,
+work around this by guessing endpoints; inspect `/gripper_state_broadcaster/state` and, for 3FG,
 `/three_finger_limit_broadcaster/values`.
 
 **The model does not move in RViz:** confirm `/joint_states` changes and that

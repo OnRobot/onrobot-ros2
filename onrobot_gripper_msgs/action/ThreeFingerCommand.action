@@ -1,0 +1,24 @@
+# MOVE positions the fingers. GRIP uses the device's conventional grip operation.
+uint8 MOVE=0
+uint8 GRIP=1
+uint8 EXTERNAL=0
+uint8 INTERNAL=1
+uint8 command
+uint8 grip_type
+# Diameter between the inner edges (external) or outer edges (internal) of tips.
+float64 diameter
+# Device force setting in percent, 1-100. Not newtons.
+float64 force_percent
+---
+uint8 TARGET_REACHED=0
+uint8 GRIPPED=1
+uint8 OBSTRUCTED=2
+uint8 GRIP_LOST=3
+uint8 STOPPED=4
+uint8 FAULT=5
+uint8 TIMEOUT=6
+uint8 outcome
+string message
+ThreeFingerState state
+---
+ThreeFingerState state

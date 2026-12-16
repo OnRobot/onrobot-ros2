@@ -1,0 +1,1660 @@
+{
+  "frames": [
+    {
+      "name": "cup_mount",
+      "xyz_m": [
+        0.0,
+        -0.036,
+        0.0766
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "suction",
+      "xyz_m": [
+        0.0,
+        -0.036,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "channel_a",
+      "xyz_m": [
+        0.0,
+        0.076,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "channel_b",
+      "xyz_m": [
+        0.0,
+        0.001333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "channel_c",
+      "xyz_m": [
+        0.0,
+        -0.07333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "channel_d",
+      "xyz_m": [
+        0.0,
+        -0.148,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_a1_mount",
+      "xyz_m": [
+        -0.072,
+        0.076,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_a1_contact",
+      "xyz_m": [
+        -0.072,
+        0.076,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_a2_mount",
+      "xyz_m": [
+        -0.024,
+        0.076,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_a2_contact",
+      "xyz_m": [
+        -0.024,
+        0.076,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_a3_mount",
+      "xyz_m": [
+        0.024,
+        0.076,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_a3_contact",
+      "xyz_m": [
+        0.024,
+        0.076,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_a4_mount",
+      "xyz_m": [
+        0.072,
+        0.076,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_a4_contact",
+      "xyz_m": [
+        0.072,
+        0.076,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_b1_mount",
+      "xyz_m": [
+        -0.072,
+        0.001333333333333333,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_b1_contact",
+      "xyz_m": [
+        -0.072,
+        0.001333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_b2_mount",
+      "xyz_m": [
+        -0.024,
+        0.001333333333333333,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_b2_contact",
+      "xyz_m": [
+        -0.024,
+        0.001333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_b3_mount",
+      "xyz_m": [
+        0.024,
+        0.001333333333333333,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_b3_contact",
+      "xyz_m": [
+        0.024,
+        0.001333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_b4_mount",
+      "xyz_m": [
+        0.072,
+        0.001333333333333333,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_b4_contact",
+      "xyz_m": [
+        0.072,
+        0.001333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_c1_mount",
+      "xyz_m": [
+        -0.072,
+        -0.07333333333333333,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_c1_contact",
+      "xyz_m": [
+        -0.072,
+        -0.07333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_c2_mount",
+      "xyz_m": [
+        -0.024,
+        -0.07333333333333333,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_c2_contact",
+      "xyz_m": [
+        -0.024,
+        -0.07333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_c3_mount",
+      "xyz_m": [
+        0.024,
+        -0.07333333333333333,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_c3_contact",
+      "xyz_m": [
+        0.024,
+        -0.07333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_c4_mount",
+      "xyz_m": [
+        0.072,
+        -0.07333333333333333,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_c4_contact",
+      "xyz_m": [
+        0.072,
+        -0.07333333333333333,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_d1_mount",
+      "xyz_m": [
+        -0.072,
+        -0.148,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_d1_contact",
+      "xyz_m": [
+        -0.072,
+        -0.148,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_d2_mount",
+      "xyz_m": [
+        -0.024,
+        -0.148,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_d2_contact",
+      "xyz_m": [
+        -0.024,
+        -0.148,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_d3_mount",
+      "xyz_m": [
+        0.024,
+        -0.148,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_d3_contact",
+      "xyz_m": [
+        0.024,
+        -0.148,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_d4_mount",
+      "xyz_m": [
+        0.072,
+        -0.148,
+        0.0778
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cup_d4_contact",
+      "xyz_m": [
+        0.072,
+        -0.148,
+        0.1056
+      ],
+      "rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "tool_only": {
+    "parts": [
+      {
+        "visual": "package://onrobot_vgp20/meshes/body.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/body.stl",
+        "name": "body",
+        "component": "body",
+        "xyz_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/quick_changer.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/quick_changer.stl",
+        "name": "quick_changer",
+        "component": "quick_changer",
+        "xyz_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_a1_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.072,
+          0.076,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_a1",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.072,
+          0.076,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_a2_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.024,
+          0.076,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_a2",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.024,
+          0.076,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_a3_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.024,
+          0.076,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_a3",
+        "component": "cup_40",
+        "xyz_m": [
+          0.024,
+          0.076,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_a4_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.072,
+          0.076,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_a4",
+        "component": "cup_40",
+        "xyz_m": [
+          0.072,
+          0.076,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_b1_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.072,
+          0.001333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_b1",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.072,
+          0.001333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_b2_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.024,
+          0.001333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_b2",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.024,
+          0.001333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_b3_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.024,
+          0.001333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_b3",
+        "component": "cup_40",
+        "xyz_m": [
+          0.024,
+          0.001333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_b4_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.072,
+          0.001333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_b4",
+        "component": "cup_40",
+        "xyz_m": [
+          0.072,
+          0.001333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_c1_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.072,
+          -0.07333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_c1",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.072,
+          -0.07333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_c2_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.024,
+          -0.07333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_c2",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.024,
+          -0.07333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_c3_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.024,
+          -0.07333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_c3",
+        "component": "cup_40",
+        "xyz_m": [
+          0.024,
+          -0.07333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_c4_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.072,
+          -0.07333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_c4",
+        "component": "cup_40",
+        "xyz_m": [
+          0.072,
+          -0.07333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_d1_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.072,
+          -0.148,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_d1",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.072,
+          -0.148,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_d2_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.024,
+          -0.148,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_d2",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.024,
+          -0.148,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_d3_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.024,
+          -0.148,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_d3",
+        "component": "cup_40",
+        "xyz_m": [
+          0.024,
+          -0.148,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_d4_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.072,
+          -0.148,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_d4",
+        "component": "cup_40",
+        "xyz_m": [
+          0.072,
+          -0.148,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "unit_inertial": {
+      "mass_kg": 1.0,
+      "center_m": [
+        0.00014655282373268616,
+        -0.03399817034857792,
+        0.056467082694218323
+      ],
+      "inertia_kg_m2": [
+        [
+          0.007887450208475633,
+          -4.987482934498162e-06,
+          6.952351649349414e-06
+        ],
+        [
+          -4.987482934498162e-06,
+          0.004331476651074024,
+          6.799818042238094e-05
+        ],
+        [
+          6.952351649349414e-06,
+          6.799818042238094e-05,
+          0.010222746137278355
+        ]
+      ]
+    }
+  },
+  "complete": {
+    "parts": [
+      {
+        "visual": "package://onrobot_vgp20/meshes/body.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/body.stl",
+        "name": "body",
+        "component": "body",
+        "xyz_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/quick_changer.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/quick_changer.stl",
+        "name": "quick_changer",
+        "component": "quick_changer",
+        "xyz_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/quick_changer_robot.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/quick_changer_robot.stl",
+        "name": "quick_changer_robot",
+        "component": "quick_changer_robot",
+        "xyz_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_a1_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.072,
+          0.076,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_a1",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.072,
+          0.076,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_a2_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.024,
+          0.076,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_a2",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.024,
+          0.076,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_a3_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.024,
+          0.076,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_a3",
+        "component": "cup_40",
+        "xyz_m": [
+          0.024,
+          0.076,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_a4_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.072,
+          0.076,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_a4",
+        "component": "cup_40",
+        "xyz_m": [
+          0.072,
+          0.076,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_b1_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.072,
+          0.001333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_b1",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.072,
+          0.001333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_b2_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.024,
+          0.001333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_b2",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.024,
+          0.001333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_b3_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.024,
+          0.001333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_b3",
+        "component": "cup_40",
+        "xyz_m": [
+          0.024,
+          0.001333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_b4_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.072,
+          0.001333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_b4",
+        "component": "cup_40",
+        "xyz_m": [
+          0.072,
+          0.001333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_c1_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.072,
+          -0.07333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_c1",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.072,
+          -0.07333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_c2_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.024,
+          -0.07333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_c2",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.024,
+          -0.07333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_c3_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.024,
+          -0.07333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_c3",
+        "component": "cup_40",
+        "xyz_m": [
+          0.024,
+          -0.07333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_c4_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.072,
+          -0.07333333333333333,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_c4",
+        "component": "cup_40",
+        "xyz_m": [
+          0.072,
+          -0.07333333333333333,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_d1_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.072,
+          -0.148,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_d1",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.072,
+          -0.148,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_d2_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          -0.024,
+          -0.148,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_d2",
+        "component": "cup_40",
+        "xyz_m": [
+          -0.024,
+          -0.148,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_d3_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.024,
+          -0.148,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_d3",
+        "component": "cup_40",
+        "xyz_m": [
+          0.024,
+          -0.148,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/fitting.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/fitting.stl",
+        "name": "cup_d4_fitting",
+        "component": "fitting",
+        "xyz_m": [
+          0.072,
+          -0.148,
+          0.0778
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "visual": "package://onrobot_vgp20/meshes/cup_40.dae",
+        "collision": "package://onrobot_vgp20/meshes/collision/cup_40.stl",
+        "name": "cup_d4",
+        "component": "cup_40",
+        "xyz_m": [
+          0.072,
+          -0.148,
+          0.0796
+        ],
+        "rpy_rad": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "unit_inertial": {
+      "mass_kg": 1.0,
+      "center_m": [
+        0.0001317673385845089,
+        -0.032427292962630985,
+        0.052775025766089674
+      ],
+      "inertia_kg_m2": [
+        [
+          0.0075959547209877585,
+          -2.9614340199911717e-06,
+          5.945171203942846e-06
+        ],
+        [
+          -2.9614340199911717e-06,
+          0.004219723290779421,
+          0.00013981039414877862
+        ],
+        [
+          5.945171203942846e-06,
+          0.00013981039414877862,
+          0.009603982862944607
+        ]
+      ]
+    }
+  }
+}

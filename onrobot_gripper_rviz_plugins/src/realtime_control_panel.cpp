@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <string_view>
 
 #include <QDoubleSpinBox>
 #include <QApplication>
@@ -25,6 +26,7 @@
 #include <QVBoxLayout>
 
 #include <pluginlib/class_list_macros.hpp>
+#include <onrobot_gripper_msgs/rg_standstill.hpp>
 #include <rviz_common/display_context.hpp>
 #include <rviz_common/ros_integration/ros_node_abstraction_iface.hpp>
 
@@ -38,7 +40,32 @@ namespace {
 constexpr int kSliderMinimum = -100;
 constexpr int kSliderMaximum = 100;
 constexpr std::int64_t kPositionCommandTimeoutNs = 30000000000LL;
+constexpr std::int64_t kStopResponseTimeoutNs = 1000000000LL;
+constexpr std::int64_t kStopStateTimeoutNs = 5000000000LL;
 constexpr double kEndpointToleranceM = 0.0005;
+constexpr double kStopPositionToleranceM = 0.0005;
+constexpr double kStopPositionToleranceRad = 0.001;
+constexpr double kStopLinearVelocityToleranceMps = 0.0005;
+constexpr double kStopAngularVelocityToleranceRadPerSec = 0.002;
+
+const onrobot_gripper_msgs::rg::StopLimits *physicalRgLimits(
+    const onrobot_gripper_msgs::msg::GripperState &device) {
+  if (device.model == "rg2ft" && device.mapping_source == device.MAPPING_SOURCE_DEVICE_MEASURED)
+    return &onrobot_gripper_msgs::rg::rg2ft;
+  // Fake and Isaac also use RG coordinates, but do not report device firmware.
+  if (device.mapping_source != device.MAPPING_SOURCE_DEVICE_COMPENSATED ||
+      device.firmware_qualification != device.FIRMWARE_QUALIFIED) return nullptr;
+  if (device.model == "rg2") return &onrobot_gripper_msgs::rg::rg2;
+  if (device.model == "rg6") return &onrobot_gripper_msgs::rg::rg6;
+  return nullptr;
+}
+
+std::string realtimeStopServiceName(const std::string &resolvedCommand) {
+  const auto slash = resolvedCommand.rfind('/');
+  if (slash != std::string::npos && resolvedCommand.substr(slash + 1) == "command")
+    return resolvedCommand.substr(0, slash + 1) + "stop";
+  return {};  // An arbitrary topic alias does not identify a controller.
+}
 
 void updateWrappedLabelHeight(QLabel *label) {
   const int width = std::max(label->width(), label->minimumWidth());
@@ -148,7 +175,9 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
   m_targetPositionSpinBox->setSuffix(" m");
   m_targetPositionSpinBox->setToolTip(
       "External task aperture; live limits come from the connected backend");
-  positionLayout->addRow("Target aperture:", m_targetPositionSpinBox);
+  auto *targetCaption = new QLabel("Target aperture:", positionGroup);
+  targetCaption->setObjectName("realtimeTargetCaption");
+  positionLayout->addRow(targetCaption, m_targetPositionSpinBox);
 
   m_positionForceCaption = new QLabel("Force target:", positionGroup);
   m_positionForceCaption->setObjectName("realtimePositionForceCaption");
@@ -242,6 +271,7 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
   auto *forceHint = new QLabel(
       "Uses the aperture and velocity above. Release the button to stop. "
       "Support the workpiece before stopping or opening. Not safety-rated.", forceGroup);
+  forceHint->setObjectName("realtimeForceHint");
   forceHint->setWordWrap(true);
   m_forceHint = forceHint;
   forceHint->setMinimumWidth(140);
@@ -281,6 +311,7 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
   auto *buttonLayout = new QHBoxLayout();
   auto *centerButton = new QPushButton("Center / stop", this);
   centerButton->setObjectName("realtimeStopButton");
+  m_stopButton = centerButton;
   buttonLayout->addWidget(centerButton);
   layout->addLayout(buttonLayout);
 
@@ -288,6 +319,7 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
   auto *stateLayout = new QVBoxLayout(stateGroup);
   stateLayout->setSpacing(2);
   auto *measuredGrid = new QGridLayout();
+  measuredGrid->setHorizontalSpacing(6);
   measuredGrid->setColumnStretch(0, 1);
   measuredGrid->setColumnMinimumWidth(1, 74);
   m_statusLabel = new QLabel("RViz realtime panel is starting", stateGroup);
@@ -302,7 +334,9 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
     unit = new QLabel(stateGroup);
     value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     value->setMinimumWidth(74);
-    measuredGrid->addWidget(new QLabel(caption, stateGroup), row, 0);
+    auto *captionLabel = new QLabel(caption, stateGroup);
+    if (row == 0) captionLabel->setObjectName("realtimeTaskCaption");
+    measuredGrid->addWidget(captionLabel, row, 0);
     measuredGrid->addWidget(value, row, 1);
     measuredGrid->addWidget(unit, row, 2);
   };
@@ -310,11 +344,18 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
   QLabel *taskVelocityUnit = nullptr;
   addMeasurementRow(0, "Task aperture", m_taskPositionValue,
                     taskPositionUnit);
-  addMeasurementRow(1, "Task velocity", m_taskVelocityValue,
+  m_gripDetectedValue = new QLabel("Unknown", stateGroup);
+  m_gripDetectedValue->setObjectName("realtimeGripDetected");
+  m_gripDetectedValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  m_gripDetectedValue->ensurePolished();
+  m_gripDetectedValue->setMinimumWidth(m_gripDetectedValue->fontMetrics().horizontalAdvance("Unknown") + 8);
+  measuredGrid->addWidget(new QLabel("Grip detected", stateGroup), 1, 0);
+  measuredGrid->addWidget(m_gripDetectedValue, 1, 1);
+  addMeasurementRow(2, "Task velocity", m_taskVelocityValue,
                     taskVelocityUnit);
-  addMeasurementRow(2, "Mechanism position", m_mechanismPositionValue,
+  addMeasurementRow(3, "Mechanism position", m_mechanismPositionValue,
                     m_mechanismPositionUnit);
-  addMeasurementRow(3, "Mechanism velocity", m_mechanismVelocityValue,
+  addMeasurementRow(4, "Mechanism velocity", m_mechanismVelocityValue,
                     m_mechanismVelocityUnit);
   m_forceCaption = new QLabel("Reported force", stateGroup);
   m_forceValue = new QLabel(QString::fromUtf8("\u2014"), stateGroup);
@@ -322,9 +363,9 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
   m_forceUnit = new QLabel("N", stateGroup);
   m_forceValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
   m_forceValue->setMinimumWidth(74);
-  measuredGrid->addWidget(m_forceCaption, 4, 0);
-  measuredGrid->addWidget(m_forceValue, 4, 1);
-  measuredGrid->addWidget(m_forceUnit, 4, 2);
+  measuredGrid->addWidget(m_forceCaption, 5, 0);
+  measuredGrid->addWidget(m_forceValue, 5, 1);
+  measuredGrid->addWidget(m_forceUnit, 5, 2);
   taskPositionUnit->setText("m");
   taskVelocityUnit->setText("m/s");
   m_statusLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
@@ -353,9 +394,7 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
   m_commandTimer = new QTimer(this);
   m_commandTimer->setInterval(20);
   connect(m_commandTimer, &QTimer::timeout, this, [this]() {
-    if (m_releaseOpenPending) {
-      updateReleaseOpen();
-    } else if (m_forceCommandActive && !m_stopRequested) {
+    if (m_forceCommandActive && !m_stopRequested) {
       publishForceCommand();
     } else if (m_dragging && !m_stopRequested) {
       publishJoystickCommand();
@@ -371,15 +410,23 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
   m_stateTimer->start();
 
   connect(m_joystickSlider, &QSlider::sliderPressed, this, [this]() {
-    m_releaseOpenPending = false;
-    if (m_forceCommandActive) stopRealtime("switch to joystick");
+    if (m_stopPhase != StopPhase::ARMED) {
+      m_joystickSlider->setValue(0);
+      if (m_releaseOpenPending) stopRealtime("switch to joystick");
+      return;
+    }
+    if (m_forceCommandActive || m_positionCommandActive) {
+      m_joystickSlider->setValue(0);
+      stopRealtime("switch to joystick");
+      return;
+    }
     const double force = m_positionForceSpinBox->value();
-    if (!m_rgCoordinateProfile &&
+    if ((!m_rgCoordinateProfile || m_rg2FtProfile) &&
         (!std::isfinite(force) || force <= 0.0 ||
          force < m_positionForceSpinBox->minimum() ||
          force > m_positionForceSpinBox->maximum())) {
       m_joystickSlider->setValue(0);
-      setStatus("Choose a valid positive closing force before using the 2FG joystick");
+      setStatus("Choose a valid closing force before using the joystick");
       return;
     }
     if (std::isfinite(force) && force > 0.0) {
@@ -393,9 +440,11 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
     publishJoystickCommand();
   });
   connect(m_joystickSlider, &QSlider::sliderReleased, this, [this]() {
-    m_dragging = false;
     m_joystickSlider->setValue(0);
-    stopRealtime("joystick released");
+    if (m_dragging) {
+      m_dragging = false;
+      stopRealtime("joystick released");
+    }
   });
   connect(m_joystickSlider, &QSlider::valueChanged, this, [this](int i_value) {
     const double axis = static_cast<double>(i_value) / 100.0;
@@ -415,7 +464,7 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
     m_dragging = false;
     m_joystickSlider->setValue(0);
     m_directionGuardStopped = false;
-    stopRealtime("center button");
+    stopRealtime("center button", m_stopPhase == StopPhase::DISARMED);
   });
   connect(m_openButton, &QPushButton::clicked, this, [this]() {
     if (!m_sharedState->has_limits.load(std::memory_order_acquire)) {
@@ -435,7 +484,7 @@ RealtimeControlPanel::RealtimeControlPanel(QWidget *i_parent)
     const double target =
         m_sharedState->minimum_aperture_m.load(std::memory_order_relaxed);
     m_targetPositionSpinBox->setValue(target);
-    beginPositionCommand(target);
+    beginPositionCommand(target, m_positionForceSpinBox->value(), true);
   });
   connect(m_sendPositionButton, &QPushButton::clicked, this,
           [this]() { beginPositionCommand(m_targetPositionSpinBox->value()); });
@@ -449,19 +498,29 @@ RealtimeControlPanel::~RealtimeControlPanel() {
   if (m_stateTimer) {
     m_stateTimer->stop();
   }
-  stopRealtime("panel shutdown");
+  if (m_stopPhase == StopPhase::ARMED &&
+      (m_dragging || m_positionCommandActive || m_forceCommandActive)) {
+    stopRealtime("panel shutdown");
+  } else {
+    m_releaseOpenPending = false;
+  }
+  clearStopRequests();
   m_stateSubscription.reset();
   m_limitSubscription.reset();
   m_gripperStateSubscription.reset();
   m_commandPublisher.reset();
+  m_stopClient.reset();
 }
 
 bool RealtimeControlPanel::eventFilter(QObject *i_watched, QEvent *i_event) {
-  if ((m_forceCommandActive || m_releaseOpenPending) &&
-      ((i_watched == qApp && i_event->type() == QEvent::ApplicationDeactivate) ||
-       (i_watched == window() && i_event->type() == QEvent::WindowDeactivate) ||
-       (i_watched == this && i_event->type() == QEvent::Hide))) {
-    stopRealtime("force grip panel or application deactivated");
+  const bool focusOrModeLoss =
+      (i_watched == qApp && i_event->type() == QEvent::ApplicationDeactivate) ||
+      (i_watched == window() && i_event->type() == QEvent::WindowDeactivate) ||
+      (i_watched == this && i_event->type() == QEvent::Hide);
+  if (focusOrModeLoss &&
+      (m_dragging || m_positionCommandActive || m_forceCommandActive ||
+       m_releaseOpenPending)) {
+    stopRealtime("panel, window or application deactivated");
   }
   if (i_watched == m_holdGripButton && m_forceCommandActive &&
       (i_event->type() == QEvent::FocusOut || i_event->type() == QEvent::Hide ||
@@ -481,9 +540,34 @@ void RealtimeControlPanel::resizeEvent(QResizeEvent *i_event) {
   QWidget::resizeEvent(i_event);
   updateWrappedLabelHeight(m_statusLabel);
   updateWrappedLabelHeight(m_safetyLabel);
+  setMinimumHeight(layout()->totalHeightForWidth(width()));
 }
 
 void RealtimeControlPanel::onInitialize() {
+  const bool hadNode = static_cast<bool>(m_node);
+  const bool activeStream =
+      m_dragging || m_positionCommandActive || m_forceCommandActive ||
+      (m_sharedState &&
+       m_sharedState->realtime_active.load(std::memory_order_acquire));
+  if (hadNode && m_stopPhase == StopPhase::ARMED && activeStream) {
+    stopRealtime("panel configuration changed");
+  }
+  if (hadNode && (activeStream || m_stopPhase != StopPhase::ARMED)) {
+    m_stopPhase = StopPhase::DISARMED;
+    m_stopRequested = true;
+    m_stopFailureStatus =
+        "Panel configuration changed; click Retry Stop before motion";
+  }
+  m_stopDeadlineNs = 0;
+  clearStopRequests();
+  m_stopStatusClient.reset();
+  m_stopClient.reset();
+  m_stateSubscription.reset();
+  m_limitSubscription.reset();
+  m_gripperStateSubscription.reset();
+  m_commandPublisher.reset();
+  m_node.reset();
+
   // Rebinding a panel is a safety boundary.  Disable the complete command
   // surface before looking up the new RViz context or ROS subscriptions so a
   // timer tick cannot leave the old namespace operable.
@@ -495,24 +579,26 @@ void RealtimeControlPanel::onInitialize() {
   m_positionCommandForce = 30.0;
   m_joystickForce = 30.0;
   m_forceGroup->setEnabled(false);
-  m_stopRequested = true;
+  m_stopRequested = m_stopPhase != StopPhase::ARMED;
   m_directionGuardStopped = false;
   m_limitsApplied = false;
+  m_sharedState = std::make_shared<SharedState>();
+  m_gripDetectedValue->setText("Unknown");
   const auto abstraction = getDisplayContext()->getRosNodeAbstraction().lock();
   if (!abstraction) {
     setStatus("DISCONNECTED: RViz ROS node is unavailable");
+    updateStopButton();
     return;
   }
 
   m_node = abstraction->get_raw_node();
   // A panel reload must not expose measurements or limits from the previous
   // namespace while the newly selected subscriptions are catching up.
-  m_sharedState = std::make_shared<SharedState>();
   m_dragging = false;
   m_positionCommandActive = false;
   m_positionCommandForce = 30.0;
   m_joystickForce = 30.0;
-  m_stopRequested = false;
+  m_stopRequested = m_stopPhase != StopPhase::ARMED;
   m_directionGuardStopped = false;
   m_limitsApplied = false;
   auto readDouble = [this](const char *i_key, double &io_value) {
@@ -525,13 +611,26 @@ void RealtimeControlPanel::onInitialize() {
       io_value = readOrDeclare(m_node, i_key, io_value);
     }
   };
+  std::string taskLabel;
+  readString("task_position_label", taskLabel);
+  if (auto *caption = findChild<QLabel *>("realtimeTargetCaption"))
+    caption->setText(taskLabel.empty() ? "Target aperture:" : "Target " + QString::fromStdString(taskLabel).toLower() + ":");
+  if (auto *caption = findChild<QLabel *>("realtimeTaskCaption"))
+    caption->setText(taskLabel.empty() ? "Task aperture" : QString::fromStdString(taskLabel));
+  m_targetPositionSpinBox->setToolTip(taskLabel.empty()
+      ? "External task aperture; live limits come from the connected backend"
+      : "Device-reported fingertip opening in metres");
   std::string coordinateProfile{"2fg"};
   readString("realtime_coordinate_profile", coordinateProfile);
   readString("realtime_command_topic", m_commandTopic);
   readString("realtime_state_topic", m_stateTopic);
   readString("limits_topic", m_limitsTopic);
   readString("gripper_state_topic", m_gripperStateTopic);
+  readString("realtime_stop_service", m_configuredStopService);
+  std::string taskResource{"grip_stroke"};
+  readString("joint_name", taskResource);
   m_rgCoordinateProfile = coordinateProfile == "rg";
+  m_rg2FtProfile = false;
   m_forceGroup->setVisible(!m_rgCoordinateProfile);
   if (coordinateProfile != "2fg" && !m_rgCoordinateProfile) {
     setStatus("Invalid realtime_coordinate_profile; expected 2fg or rg");
@@ -592,18 +691,40 @@ void RealtimeControlPanel::onInitialize() {
         m_savedPositionForce, m_positionForceSpinBox->minimum(),
         m_positionForceSpinBox->maximum()));
   }
-  m_stateSubscription.reset();
-  m_limitSubscription.reset();
-  m_gripperStateSubscription.reset();
-  m_commandPublisher.reset();
   m_commandPublisher = m_node->create_publisher<RealtimeCommand>(
       m_commandTopic,
       rclcpp::QoS(rclcpp::KeepLast(1)).reliable());
+  m_stopServiceName = m_configuredStopService.empty()
+      ? realtimeStopServiceName(m_commandPublisher->get_topic_name()) : m_configuredStopService;
+  if (!m_stopServiceName.empty()) {
+    m_stopClient = m_node->create_client<StopService>(m_stopServiceName);
+    m_stopStatusClient = m_node->create_client<StopService>(
+        std::string(m_stopClient->get_service_name()) + "_status");
+  }
   const auto state = m_sharedState;
   m_stateSubscription = m_node->create_subscription<RealtimeState>(
       m_stateTopic, rclcpp::SensorDataQoS(),
       [state](const RealtimeState::SharedPtr i_message) {
         std::lock_guard<std::mutex> lock(state->typed_mutex);
+        state->realtime = *i_message;
+        const auto received = steady_now_ns();
+        if (i_message->faulted || i_message->realtime_active ||
+            i_message->active_mode != RealtimeState::IDLE)
+          state->last_motion_or_fault_ns = received;
+        const auto &age = i_message->sample_age;
+        const bool sampleValid = i_message->sample_sequence > 0 &&
+            age.sec >= 0 && age.nanosec < 1000000000u;
+        if (sampleValid) {
+          const std::int64_t observed = received -
+              (static_cast<std::int64_t>(age.sec) * 1000000000LL + age.nanosec);
+          // Duplicate publications may increase age, but never renew it.
+          const auto previous = state->sample_observed_ns.load();
+          state->sample_observed_ns.store(
+              state->sample_sequence == i_message->sample_sequence
+                  ? std::min(previous, observed) : observed);
+          state->sample_sequence = i_message->sample_sequence;
+        }
+        state->sample_valid.store(sampleValid, std::memory_order_release);
         state->has_state.store(true, std::memory_order_release);
         state->realtime_active.store(i_message->realtime_active,
                                      std::memory_order_relaxed);
@@ -647,7 +768,7 @@ void RealtimeControlPanel::onInitialize() {
                                       std::memory_order_relaxed);
         state->requested_command_sequence.store(i_message->requested_command_sequence);
         state->applied_command_sequence.store(i_message->applied_command_sequence);
-        state->last_state_ns.store(steady_now_ns(), std::memory_order_release);
+        state->last_state_ns.store(received, std::memory_order_release);
       });
   m_limitSubscription =
       m_node->create_subscription<control_msgs::msg::Float64Values>(
@@ -672,12 +793,20 @@ void RealtimeControlPanel::onInitialize() {
   m_gripperStateSubscription =
       m_node->create_subscription<onrobot_gripper_msgs::msg::GripperState>(
           m_gripperStateTopic, rclcpp::SensorDataQoS(),
-          [state](
-              const onrobot_gripper_msgs::msg::GripperState::SharedPtr msg) {
+          [state, rg = m_rgCoordinateProfile, taskResource](
+              const onrobot_gripper_msgs::msg::GripperState::SharedPtr msg,
+              const rclcpp::MessageInfo &info) {
             {
               std::lock_guard<std::mutex> lock(state->typed_mutex);
               state->typed = *msg;
               state->typed_received_ns = steady_now_ns();
+              const bool matches = rg ? (msg->model == "rg2" || msg->model == "rg6" || msg->model == "rg2ft")
+                                      : (msg->model == "2fg7" || msg->model == "2fg14");
+              if (matches && msg->task_resource == taskResource) {
+                state->grip.observe(*msg, info, state->typed_received_ns);
+              } else {
+                state->grip.valid = false;
+              }
             }
             state->safety_1_pushed.store(msg->safety_1_pushed);
             state->safety_1_triggered.store(msg->safety_1_triggered);
@@ -687,7 +816,12 @@ void RealtimeControlPanel::onInitialize() {
             state->safety_status_valid.store(msg->safety_status_valid,
                                              std::memory_order_release);
           });
+  if (!m_stopClient) {
+    failStop("Set realtime_stop_service for this command topic alias");
+    return;
+  }
   setStatus("Checking realtime driver connection...");
+  updateStopButton();
 }
 
 void RealtimeControlPanel::beginPositionCommand(double i_targetPositionM) {
@@ -695,11 +829,20 @@ void RealtimeControlPanel::beginPositionCommand(double i_targetPositionM) {
 }
 
 void RealtimeControlPanel::beginPositionCommand(double i_targetPositionM,
-                                               double i_forceN) {
+                                               double i_forceN, bool close) {
+  if (m_stopPhase != StopPhase::ARMED) {
+    if (m_releaseOpenPending) stopRealtime("release cancelled by new input");
+    setStatus("Motion is disabled until Stop is confirmed; the new target was discarded");
+    return;
+  }
+  if (m_dragging || m_forceCommandActive) {
+    stopRealtime("switch to position control");
+    return;
+  }
   m_releaseOpenPending = false;
-  if (m_forceCommandActive) stopRealtime("switch to position control");
   if (!m_commandPublisher || !m_sharedState ||
-      !m_sharedState->has_limits.load(std::memory_order_acquire)) {
+      !m_sharedState->has_limits.load(std::memory_order_acquire) ||
+      !feedbackFresh()) {
     setStatus("Waiting for realtime driver state and task-aperture limits");
     return;
   }
@@ -733,6 +876,12 @@ void RealtimeControlPanel::beginPositionCommand(double i_targetPositionM,
   m_positionTracker.reset(target);
   m_positionCommandForce = force;
   m_positionCommandStartedNs = steady_now_ns();
+  m_closeUntilGrip = close && m_rgCoordinateProfile;
+  if (m_closeUntilGrip) {
+    std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
+    m_beforeCloseSequence = m_sharedState->realtime.applied_command_sequence;
+    m_firstGripSample = 0;
+  }
   m_positionCommandActive = true;
   m_stopRequested = false;
   publishPositionCommand();
@@ -740,9 +889,35 @@ void RealtimeControlPanel::beginPositionCommand(double i_targetPositionM,
                 .arg(target, 0, 'f', 4));
 }
 
+bool RealtimeControlPanel::closeGripDetected() {
+  if (!m_closeUntilGrip) return false;
+  std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
+  const auto &device = m_sharedState->typed;
+  const auto &sample = m_sharedState->realtime;
+  const auto &grip = m_sharedState->grip;
+  // Contact can prevent the fingers from reaching the requested minimum.
+  // Require two distinct, idle-finger observations after a new command.
+  if ((device.model != "rg2" && device.model != "rg6") || !physicalRgLimits(device) ||
+      sample.faulted || !sample.realtime_active || sample.active_mode != RealtimeState::POSITION ||
+      sample.applied_command_sequence <= m_beforeCloseSequence ||
+      m_sharedState->sample_observed_ns.load() <= m_positionCommandStartedNs ||
+      !grip.detected(device.sample_sequence, steady_now_ns()) ||
+      grip.observed_ns <= m_positionCommandStartedNs ||
+      !device.grip_detected || device.busy) {
+    m_firstGripSample = 0;
+    return false;
+  }
+  if (!m_firstGripSample) m_firstGripSample = device.sample_sequence;
+  return device.sample_sequence > m_firstGripSample;
+}
+
 void RealtimeControlPanel::publishPositionCommand() {
   if (!m_commandPublisher || !m_node || !m_positionCommandActive ||
-      m_stopRequested) {
+      m_stopRequested || m_stopPhase != StopPhase::ARMED) {
+    return;
+  }
+  if (!feedbackFresh()) {
+    stopRealtime("gripper feedback stale");
     return;
   }
   RealtimeCommand message;
@@ -759,7 +934,14 @@ void RealtimeControlPanel::publishPositionCommand() {
 }
 
 void RealtimeControlPanel::publishJoystickCommand() {
-  if (!m_commandPublisher || !m_joystickSlider || !m_maxVelocitySpinBox) {
+  if (!m_commandPublisher || !m_joystickSlider || !m_maxVelocitySpinBox ||
+      m_stopRequested || m_stopPhase != StopPhase::ARMED) {
+    return;
+  }
+  if (!feedbackFresh()) {
+    m_dragging = false;
+    m_joystickSlider->setValue(0);
+    stopRealtime("gripper feedback stale");
     return;
   }
   const double axis = static_cast<double>(m_joystickSlider->value()) / 100.0;
@@ -770,6 +952,7 @@ void RealtimeControlPanel::publishJoystickCommand() {
       axis, m_maxVelocitySpinBox->value());
   if (m_rgCoordinateProfile) {
     message.mechanism_angular_velocity = velocity;
+    if (m_rg2FtProfile) message.force = m_positionForceSpinBox->value();
   } else {
     message.task_velocity = velocity;
     message.force = m_joystickForce;
@@ -777,9 +960,20 @@ void RealtimeControlPanel::publishJoystickCommand() {
   m_commandPublisher->publish(message);
 }
 
+bool RealtimeControlPanel::feedbackFresh(std::int64_t i_maxAgeNs) const {
+  if (!m_sharedState || !m_sharedState->sample_valid.load(std::memory_order_acquire))
+    return false;
+  const auto observed = m_sharedState->sample_observed_ns.load();
+  const auto received = m_sharedState->last_state_ns.load();
+  const auto now = steady_now_ns();
+  return observed > 0 && now >= observed && now - observed <= i_maxAgeNs &&
+         received > 0 && now >= received && now - received <= i_maxAgeNs;
+}
+
 bool RealtimeControlPanel::forceCommandReady(int *o_model) const {
   using GS = onrobot_gripper_msgs::msg::GripperState;
-  if (m_rgCoordinateProfile || !m_node || !m_commandPublisher || !m_sharedState)
+  if (m_rgCoordinateProfile || !m_node || !m_commandPublisher || !m_sharedState ||
+      !feedbackFresh(500000000LL))
     return false;
   std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
   const auto stateReceived = m_sharedState->last_state_ns.load();
@@ -810,6 +1004,14 @@ bool RealtimeControlPanel::forceCommandReady(int *o_model) const {
 }
 
 void RealtimeControlPanel::beginForceCommand() {
+  if (m_stopPhase != StopPhase::ARMED) {
+    if (m_releaseOpenPending) stopRealtime("release cancelled by force input");
+    return;
+  }
+  if (m_dragging || m_positionCommandActive) {
+    stopRealtime("switch to force control");
+    return;
+  }
   m_releaseOpenPending = false;
   int model = 0;
   if (!forceCommandReady(&model)) {
@@ -848,6 +1050,7 @@ void RealtimeControlPanel::beginForceCommand() {
 }
 
 void RealtimeControlPanel::publishForceCommand() {
+  if (m_stopRequested || m_stopPhase != StopPhase::ARMED) return;
   int model = 0;
   if (!forceCommandReady(&model) || model != m_forceModel ||
       (m_forceCommand.mode == RealtimeCommand::FORCE_POSITION &&
@@ -871,6 +1074,11 @@ void RealtimeControlPanel::publishForceCommand() {
 }
 
 void RealtimeControlPanel::releaseForceGrip() {
+  if (m_stopPhase != StopPhase::ARMED) {
+    if (m_releaseOpenPending) stopRealtime("release cancelled by another release request");
+    setStatus("Release / open was discarded while Stop is pending");
+    return;
+  }
   if (!forceCommandReady()) {
     setStatus("Release / open unavailable: waiting for fresh state and live limits");
     return;
@@ -885,52 +1093,26 @@ void RealtimeControlPanel::releaseForceGrip() {
     return;
   }
   m_targetPositionSpinBox->setValue(target);
-  // Retire a device hold even if it was started outside this panel or the
-  // previous local Stop has already been sent. The next position command is
-  // ordered after Stop by the realtime controller.
-  {
-    std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
-    m_releaseStopBaseline = std::max(
-        m_sharedState->requested_command_sequence.load(),
-        m_sharedState->applied_command_sequence.load());
-  }
-  stopRealtime("release and open", true);
   m_releaseTargetM = target;
   m_releaseForceN = force;
-  m_releaseStartedNs = steady_now_ns();
   m_releaseOpenPending = true;
-  setStatus("Release / open: waiting for Stop acknowledgement");
-}
-
-void RealtimeControlPanel::updateReleaseOpen() {
-  if (!forceCommandReady() || steady_now_ns() - m_releaseStartedNs > 1500000000LL) {
-    stopRealtime("release Stop acknowledgement unavailable", true);
-    return;
-  }
-  bool acknowledged = false;
-  {
-    std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
-    const auto applied = m_sharedState->applied_command_sequence.load();
-    acknowledged = m_sharedState->last_state_ns.load() > m_releaseStartedNs &&
-        !m_sharedState->realtime_active.load() &&
-        m_sharedState->typed.active_mode == RealtimeState::IDLE &&
-        applied > m_releaseStopBaseline &&
-        applied == m_sharedState->requested_command_sequence.load();
-  }
-  if (acknowledged) {
-    beginPositionCommand(m_releaseTargetM, m_releaseForceN);
-  }
+  stopRealtime("release and open", false, true);
+  setStatus("Release / open: waiting for Stop and fresh stationary state");
 }
 
 void RealtimeControlPanel::updateForceControls() {
-  // This text is static: shrink as well as grow after a narrow initial layout,
-  // unlike the height-stable live status fields.
-  const int hintHeight = m_forceHint->fontMetrics().boundingRect(
-      QRect(0, 0, std::max(140, m_forceHint->width()), 10000),
-      Qt::TextWordWrap, m_forceHint->text()).height() + 2;
-  m_forceHint->setFixedHeight(hintHeight);
+  updateWrappedLabelHeight(m_forceHint);
   updateWrappedLabelHeight(m_gripStateLabel);
   int model = 0;
+  if (m_rgCoordinateProfile) {
+    std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
+    m_rg2FtProfile = m_sharedState->typed.model == "rg2ft";
+    if (m_rg2FtProfile) {
+      m_positionForceSpinBox->setRange(3.0, 40.0);
+      m_positionForceSpinBox->setToolTip(
+          "Force target for position moves and the joystick. Closing regulates force after contact.");
+    }
+  }
   if (!m_rgCoordinateProfile) {
     std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
     model = m_sharedState->typed.model == "2fg14"
@@ -947,7 +1129,7 @@ void RealtimeControlPanel::updateForceControls() {
   const bool ready = forceCommandReady(&model);
   if (m_forceCommandActive && (!ready || model != m_forceModel))
     stopRealtime("force state unavailable");
-  m_forceGroup->setEnabled(ready);
+  m_forceGroup->setEnabled(ready && m_stopPhase == StopPhase::ARMED);
   if (model == 7 || model == 14) {
     m_gripForceSpinBox->setRange(model == 7 ? 30.0 : 40.0,
                                 model == 7 ? 95.0 : 196.0);
@@ -959,30 +1141,324 @@ void RealtimeControlPanel::updateForceControls() {
     return;
   }
   std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
-  const auto &state = m_sharedState->typed;
-  m_gripStateLabel->setText(state.grip_detected ? "Grip detected by device"
-      : state.force_valid ? "No grip detected" : "No grip detected; force feedback unavailable");
+  m_gripStateLabel->setText(m_sharedState->typed.force_valid
+      ? "Force commands ready" : "Force commands ready; force measurement unavailable");
 }
 
-void RealtimeControlPanel::stopRealtime(const char *i_reason, bool i_forcePublish) {
+void RealtimeControlPanel::stopRealtime(const char *i_reason,
+                                        bool i_explicitRetry,
+                                        bool i_preserveRelease) {
+  if (!i_preserveRelease) m_releaseOpenPending = false;
   m_forceCommandActive = false;
-  m_releaseOpenPending = false;
-  if (m_stopRequested && !i_forcePublish) {
-    return;
-  }
-  m_stopRequested = true;
   m_positionCommandActive = false;
+  m_dragging = false;
+  if (m_joystickSlider) m_joystickSlider->setValue(0);
   m_directionGuard.reset();
-  if (!m_commandPublisher || !m_node) {
-    setStatus(QString("Stop requested (%1); command publisher unavailable")
-                  .arg(i_reason));
+  m_stopRequested = true;
+
+  if ((m_stopPhase == StopPhase::REQUEST_PENDING ||
+       m_stopPhase == StopPhase::WAITING_FOR_STATE) && !i_explicitRetry) {
+    updateStopButton();
     return;
   }
-  RealtimeCommand message;
-  message.header.stamp = m_node->now();
-  message.mode = RealtimeCommand::STOP;
-  m_commandPublisher->publish(message);
-  setStatus(QString("Realtime stop sent (%1)").arg(i_reason));
+  if (m_stopPhase == StopPhase::DISARMED && !i_explicitRetry) {
+    updateStopButton();
+    return;
+  }
+
+  clearStopRequests();
+  m_stopReceiptConfirmed = false;
+  m_stopReceipt.clear();
+  m_stopRequestStartedNs = steady_now_ns();
+  m_stopDeadlineNs = m_stopRequestStartedNs + kStopResponseTimeoutNs;
+  m_stopStationarySamples = 0;
+  m_stopStationaryReferencePosition =
+      std::numeric_limits<double>::quiet_NaN();
+  {
+    std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
+    m_stopBaselineSampleSequence = m_sharedState->sample_sequence;
+  }
+  m_stopLastSampleSequence = m_stopBaselineSampleSequence;
+  m_stopFailureStatus.clear();
+  m_stopPhase = StopPhase::REQUEST_PENDING;
+  setCommandWidgetsEnabled(false);
+  if (m_forceGroup) m_forceGroup->setEnabled(false);
+  updateStopButton();
+
+  if (!m_stopClient) {
+    failStop("Set realtime_stop_service for this command topic alias");
+    return;
+  }
+  if (!m_stopClient->service_is_ready()) {
+    failStop(QString("Stop service %1 is unavailable").arg(
+        QString::fromStdString(m_stopServiceName)));
+    return;
+  }
+
+  setStatus(QString("Stop requested (%1); waiting for the controller response")
+                .arg(i_reason));
+  try {
+    m_stopRequest.emplace(m_stopClient->async_send_request(
+        std::make_shared<StopService::Request>()));
+  } catch (const std::exception &error) {
+    failStop(QString("Stop request failed: %1").arg(error.what()));
+  } catch (...) {
+    failStop("Stop request failed before it reached the controller");
+  }
+}
+
+void RealtimeControlPanel::handleStopResponse(const StopService::Response &response) {
+  if (!response.success) {
+    failStop(response.message.empty() ? QStringLiteral("controller rejected the Stop request")
+                                      : QString::fromStdString(response.message));
+    return;
+  }
+
+  // Trigger success means the controller queued Stop. It is not evidence that
+  // the measured mechanism has reached standstill.
+  m_stopReceipt = response.message;
+  if (m_stopReceipt.empty()) {
+    failStop("controller returned no Stop receipt");
+    return;
+  }
+  m_stopPhase = StopPhase::WAITING_FOR_STATE;
+  m_stopDeadlineNs = steady_now_ns() + kStopStateTimeoutNs;
+  m_stopLastSampleSequence = m_stopBaselineSampleSequence;
+  m_stopStationarySamples = 0;
+  m_stopStationaryReferencePosition =
+      std::numeric_limits<double>::quiet_NaN();
+  updateStopButton();
+  setStatus(m_releaseOpenPending
+                ? "Release / open: Stop queued; waiting for fresh stationary state"
+                : "Stop queued; waiting for fresh stationary state");
+}
+
+void RealtimeControlPanel::failStop(const QString &i_reason) {
+  clearStopRequests();
+  m_stopDeadlineNs = 0;
+  m_stopPhase = StopPhase::DISARMED;
+  m_stopRequested = true;
+  m_forceCommandActive = false;
+  m_positionCommandActive = false;
+  m_dragging = false;
+  m_releaseOpenPending = false;
+  if (m_joystickSlider) m_joystickSlider->setValue(0);
+  m_stopStationarySamples = 0;
+  m_stopStationaryReferencePosition =
+      std::numeric_limits<double>::quiet_NaN();
+  setCommandWidgetsEnabled(false);
+  if (m_forceGroup) m_forceGroup->setEnabled(false);
+  m_stopFailureStatus = QString("Stop not confirmed: %1. Motion remains disabled; click Retry Stop.")
+                            .arg(i_reason);
+  updateStopButton();
+  setStatus(m_stopFailureStatus);
+}
+
+void RealtimeControlPanel::clearStopRequests() {
+  if (m_stopClient && m_stopRequest)
+    m_stopClient->remove_pending_request(m_stopRequest->request_id);
+  m_stopRequest.reset();
+  if (m_stopStatusClient && m_stopStatusRequest) {
+    m_stopStatusClient->remove_pending_request(m_stopStatusRequest->request_id);
+  }
+  m_stopStatusRequest.reset();
+}
+
+bool RealtimeControlPanel::controllerConfirmedStop(bool finalCheck) {
+  if (!finalCheck && m_stopReceiptConfirmed) return true;
+  if (!m_stopStatusClient || !m_stopStatusClient->service_is_ready()) return false;
+  try {
+    if (!m_stopStatusRequest) {
+      m_stopStatusRequest.emplace(m_stopStatusClient->async_send_request(
+          std::make_shared<StopService::Request>()));
+    }
+    if (m_stopStatusRequest->wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+      return false;
+    const auto reply = m_stopStatusRequest->get();
+    m_stopStatusRequest.reset();
+    if (!reply || !reply->success) {
+      if (finalCheck) failStop("the confirmed Stop is no longer current");
+      return false;
+    }
+    if (reply->message != m_stopReceipt) {
+      failStop("another Stop request replaced this one");
+      return false;
+    }
+    if (finalCheck) return true;
+    m_stopReceiptConfirmed = true;
+    // Read new feedback after the controller opened admission, not idle
+    // samples from an earlier command that arrived while Stop was pending.
+    std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
+    m_stopLastSampleSequence = m_sharedState->sample_sequence;
+  } catch (const std::exception &error) {
+    failStop(QString("Stop status unavailable: %1").arg(error.what()));
+  }
+  return false;
+}
+
+void RealtimeControlPanel::updateStopConfirmation() {
+  if (m_releaseOpenPending && !forceCommandReady()) {
+    failStop("state was lost during Release / open; the opening was cancelled");
+    return;
+  }
+  if (m_stopPhase == StopPhase::REQUEST_PENDING) {
+    if (steady_now_ns() >= m_stopDeadlineNs) {
+      failStop("controller response timed out");
+    } else if (m_stopRequest &&
+               m_stopRequest->wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+      try {
+        auto reply = m_stopRequest->get();
+        m_stopRequest.reset();
+        if (reply) handleStopResponse(*reply);
+        else failStop("controller returned no Stop response");
+      } catch (const std::exception &error) {
+        failStop(QString("Stop response failed: %1").arg(error.what()));
+      }
+    }
+    return;
+  }
+  if (m_stopPhase != StopPhase::WAITING_FOR_STATE) return;
+  if (steady_now_ns() >= m_stopDeadlineNs) {
+    failStop(m_stopReceiptConfirmed ? "fresh stationary feedback timed out"
+                                    : "controller did not confirm this Stop");
+    return;
+  }
+  if (!controllerConfirmedStop()) return;
+  // A final status reply only qualifies the stationary observations that
+  // preceded that query. Do not reuse a buffered reply across a new motion.
+  const bool checkingFinalReceipt = m_stopStatusRequest.has_value();
+  if (!feedbackFresh(500000000LL)) {
+    if (checkingFinalReceipt) failStop("feedback expired during Stop verification");
+    return;
+  }
+
+  RealtimeState sample;
+  std::int64_t observed = 0, lastMotion = 0;
+  const onrobot_gripper_msgs::rg::StopLimits *limits = nullptr;
+  {
+    std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
+    const auto &device = m_sharedState->typed;
+    if (m_rgCoordinateProfile) limits = physicalRgLimits(device);
+    sample = m_sharedState->realtime;
+    lastMotion = m_sharedState->last_motion_or_fault_ns;
+    observed = m_sharedState->sample_observed_ns.load(
+        std::memory_order_acquire);
+  }
+  if (checkingFinalReceipt && sample.sample_sequence < m_stopLastSampleSequence) {
+    failStop("feedback restarted during Stop verification");
+    return;
+  }
+  if (checkingFinalReceipt && lastMotion != m_stopFinalLastMotionNs) {
+    failStop("motion or a fault was reported during Stop verification");
+    return;
+  }
+  const bool newSample = sample.sample_sequence > m_stopBaselineSampleSequence &&
+      sample.sample_sequence > m_stopLastSampleSequence && observed > m_stopRequestStartedNs;
+  if (newSample) m_stopLastSampleSequence = sample.sample_sequence;
+
+  if (sample.faulted) {
+    failStop("the realtime controller reports a fault; recover it and retry Stop");
+    return;
+  }
+  const auto restartObservations = [&](const char *reason, double position = NAN) {
+    if (checkingFinalReceipt) {
+      failStop(reason);
+    } else {
+      m_stopStationaryReferencePosition = position;
+      m_stopStationarySamples = std::isfinite(position) ? 1u : 0u;
+    }
+  };
+  if (sample.realtime_active || sample.active_mode != RealtimeState::IDLE) {
+    restartObservations("motion resumed during Stop verification");
+    return;
+  }
+
+  const bool positionValid =
+      m_rgCoordinateProfile ? sample.mechanism_angular_position_valid
+                            : sample.mechanism_linear_position_valid;
+  const bool velocityValid =
+      m_rgCoordinateProfile ? sample.mechanism_angular_velocity_valid
+                            : sample.mechanism_linear_velocity_valid;
+  const double position = m_rgCoordinateProfile
+                              ? sample.mechanism_angular_position
+                              : sample.mechanism_linear_position;
+  const double velocity = m_rgCoordinateProfile
+                              ? sample.mechanism_angular_velocity
+                              : sample.mechanism_linear_velocity;
+  if (!positionValid || !std::isfinite(position)) {
+    restartObservations("position became invalid during Stop verification");
+    return;
+  }
+
+  const double positionTolerance = limits ? limits->angle_span_rad
+                                   : m_rgCoordinateProfile
+                                       ? kStopPositionToleranceRad
+                                       : kStopPositionToleranceM;
+  const double velocityTolerance = limits ? limits->speed_rad_s
+                                   : m_rgCoordinateProfile
+                                       ? kStopAngularVelocityToleranceRadPerSec
+                                       : kStopLinearVelocityToleranceMps;
+  if (velocityValid &&
+      (!std::isfinite(velocity) || std::abs(velocity) > velocityTolerance)) {
+    restartObservations("the fingers moved during Stop verification");
+    return;
+  }
+
+  if (std::isfinite(m_stopStationaryReferencePosition) &&
+      std::abs(position - m_stopStationaryReferencePosition) > positionTolerance) {
+    restartObservations("the fingers moved during Stop verification", newSample ? position : NAN);
+    return;
+  }
+  // A repeated acquisition may invalidate a stop, but cannot prove it.
+  if (!newSample) return;
+  if (!m_stopStationarySamples) m_stopStationaryReferencePosition = position;
+  ++m_stopStationarySamples;
+
+  const std::size_t requiredSamples = velocityValid ? 2u : 3u;
+  if (m_stopStationarySamples < requiredSamples) return;
+
+  // The stationary readings may belong to a newer Stop from another client.
+  if (!checkingFinalReceipt) m_stopFinalLastMotionNs = lastMotion;
+  if (!controllerConfirmedStop(true)) return;
+  const bool openAfterStop = m_releaseOpenPending;
+  const double openTarget = m_releaseTargetM;
+  const double openForce = m_releaseForceN;
+  m_releaseOpenPending = false;
+  m_stopPhase = StopPhase::ARMED;
+  m_stopRequested = false;
+  m_stopDeadlineNs = 0;
+  m_stopFailureStatus.clear();
+  m_stopStationarySamples = 0;
+  m_stopStationaryReferencePosition =
+      std::numeric_limits<double>::quiet_NaN();
+  updateStopButton();
+  if (openAfterStop) {
+    beginPositionCommand(openTarget, openForce);
+  } else {
+    setStatus("Stop confirmed by fresh idle stationary feedback");
+  }
+}
+
+void RealtimeControlPanel::updateStopButton() {
+  if (!m_stopButton) return;
+  switch (m_stopPhase) {
+    case StopPhase::ARMED:
+      m_stopButton->setText("Center / stop");
+      m_stopButton->setEnabled(true);
+      break;
+    case StopPhase::REQUEST_PENDING:
+      m_stopButton->setText(m_releaseOpenPending ? "Cancel opening" : "Stop requested");
+      m_stopButton->setEnabled(m_releaseOpenPending);
+      break;
+    case StopPhase::WAITING_FOR_STATE:
+      m_stopButton->setText(m_releaseOpenPending ? "Cancel opening" : "Verifying Stop");
+      m_stopButton->setEnabled(m_releaseOpenPending);
+      break;
+    case StopPhase::DISARMED:
+      m_stopButton->setText("Retry Stop");
+      m_stopButton->setEnabled(true);
+      break;
+  }
 }
 
 void RealtimeControlPanel::setCommandWidgetsEnabled(bool i_enabled) {
@@ -999,7 +1475,13 @@ void RealtimeControlPanel::updateStatus() {
   if (!m_sharedState) {
     return;
   }
+  updateStopConfirmation();
+  updateStopButton();
   updateForceControls();
+  {
+    std::lock_guard<std::mutex> lock(m_sharedState->typed_mutex);
+    m_gripDetectedValue->setText(m_sharedState->grip.text(steady_now_ns()));
+  }
   const bool safety_valid =
       m_sharedState->safety_status_valid.load(std::memory_order_acquire);
   m_safetyLabel->setVisible(safety_valid);
@@ -1056,26 +1538,37 @@ void RealtimeControlPanel::updateStatus() {
   }
   if (!m_sharedState->has_state.load(std::memory_order_acquire)) {
     setCommandWidgetsEnabled(false);
-    setStatus("DISCONNECTED: no realtime state received");
+    setStatus("Waiting for the first realtime state. Motion controls are disabled.");
     return;
   }
 
   const auto age_ms = (steady_now_ns() - m_sharedState->last_state_ns.load(
                                              std::memory_order_acquire)) /
                       1000000;
-  if (age_ms > 1500) {
+  if (!feedbackFresh()) {
+    if (m_releaseOpenPending) {
+      stopRealtime("state lost during Release / open");
+    }
     if ((m_dragging || m_positionCommandActive) && !m_stopRequested) {
       m_dragging = false;
       m_joystickSlider->setValue(0);
-      stopRealtime("state stream stale");
+      stopRealtime("gripper feedback stale");
     }
     setCommandWidgetsEnabled(false);
-    setStatus(QString("CONNECTION LOST: realtime state is %1 ms old")
-                  .arg(static_cast<qlonglong>(age_ms)));
+    for (auto *label : {m_taskPositionValue, m_taskVelocityValue,
+                        m_mechanismPositionValue, m_mechanismVelocityValue,
+                        m_forceValue}) label->setText("N/A");
+    setStatus(age_ms > 1500
+        ? QString("CONNECTION LOST: realtime state is %1 ms old")
+              .arg(static_cast<qlonglong>(age_ms))
+        : QString("Gripper feedback is stale or unavailable; motion controls are disabled"));
     return;
   }
 
   if (m_sharedState->faulted.load(std::memory_order_acquire)) {
+    if (m_releaseOpenPending) {
+      m_releaseOpenPending = false;
+    }
     if ((m_dragging || m_positionCommandActive) && !m_stopRequested) {
       m_dragging = false;
       m_joystickSlider->setValue(0);
@@ -1089,7 +1582,8 @@ void RealtimeControlPanel::updateStatus() {
 
   const bool task_valid =
       m_sharedState->task_position_valid.load(std::memory_order_relaxed);
-  const bool command_ready = has_limits && task_valid && !safety_blocked;
+  const bool command_ready = has_limits && task_valid && !safety_blocked &&
+                             m_stopPhase == StopPhase::ARMED;
   setCommandWidgetsEnabled(command_ready);
   if (!task_valid) {
     setStatus("Waiting for valid gripper feedback; motion controls are disabled");
@@ -1170,7 +1664,8 @@ void RealtimeControlPanel::updateStatus() {
       velocity_valid ? QString::number(velocity, 'f', 3) : QString::fromUtf8("\u2014"));
   m_mechanismPositionUnit->setText(m_rgCoordinateProfile ? "rad" : "m");
   m_mechanismVelocityUnit->setText(m_rgCoordinateProfile ? "rad/s" : "m/s");
-  const bool showForce = !m_rgCoordinateProfile;
+  const bool showForce = !m_rgCoordinateProfile || m_rg2FtProfile;
+  m_forceCaption->setText(m_rg2FtProfile ? "Closing force" : "Reported force");
   m_forceCaption->setVisible(showForce);
   m_forceValue->setVisible(showForce);
   m_forceUnit->setVisible(showForce);
@@ -1193,7 +1688,22 @@ void RealtimeControlPanel::updateStatus() {
   }
 
   if (m_releaseOpenPending) {
-    setStatus("Release / open: waiting for Stop acknowledgement");
+    setStatus("Release / open: waiting for Stop and fresh stationary state");
+    return;
+  }
+
+  if (m_stopPhase == StopPhase::REQUEST_PENDING) {
+    setStatus("Stop requested; waiting for the controller response");
+    return;
+  }
+  if (m_stopPhase == StopPhase::WAITING_FOR_STATE) {
+    setStatus("Stop queued; waiting for fresh idle stationary state");
+    return;
+  }
+  if (m_stopPhase == StopPhase::DISARMED) {
+    setStatus(m_stopFailureStatus.isEmpty()
+                  ? "Motion disabled until Stop is retried and confirmed"
+                  : m_stopFailureStatus);
     return;
   }
 
@@ -1202,6 +1712,11 @@ void RealtimeControlPanel::updateStatus() {
         kPositionCommandTimeoutNs) {
       stopRealtime("position command timeout");
       setStatus("STOPPED: realtime position target timed out");
+      return;
+    }
+    if (closeGripDetected()) {
+      stopRealtime("grip detected");
+      setStatus("Grip detected. Waiting for Stop confirmation.");
       return;
     }
     if (m_positionTracker.observe(task_valid, task_position)) {
@@ -1240,7 +1755,6 @@ void RealtimeControlPanel::setStatus(const QString &i_text) {
     return;
   }
   m_statusLabel->setText(i_text);
-  updateWrappedLabelHeight(m_statusLabel);
   if (i_text.startsWith("DISCONNECTED") ||
       i_text.startsWith("CONNECTION LOST") ||
       i_text.startsWith("REALTIME FAULT")) {
@@ -1252,6 +1766,12 @@ void RealtimeControlPanel::setStatus(const QString &i_text) {
   } else {
     m_statusLabel->setStyleSheet(QString());
   }
+  // Bold status text can wrap differently. Measure after applying its font.
+  m_statusLabel->ensurePolished();
+  updateWrappedLabelHeight(m_statusLabel);
+  // The layout's width-independent minimum can be too short for wrapped text.
+  // Reserve the height needed at this width so labels and controls cannot overlap.
+  setMinimumHeight(layout()->totalHeightForWidth(width()));
 }
 
 void RealtimeControlPanel::load(const rviz_common::Config &i_config) {
@@ -1267,6 +1787,7 @@ void RealtimeControlPanel::load(const rviz_common::Config &i_config) {
     m_rgCoordinateProfile = coordinateProfile == "rg";
   }
   m_panelSettings.readString("realtime_command_topic", m_commandTopic);
+  m_panelSettings.readString("realtime_stop_service", m_configuredStopService);
   m_panelSettings.readString("realtime_state_topic", m_stateTopic);
   m_panelSettings.readString("limits_topic", m_limitsTopic);
   m_panelSettings.readString("gripper_state_topic", m_gripperStateTopic);
@@ -1280,7 +1801,6 @@ void RealtimeControlPanel::load(const rviz_common::Config &i_config) {
     m_positionForceSpinBox->setValue(m_savedPositionForce);
   }
   if (m_node) {
-    stopRealtime("panel configuration reload");
     onInitialize();
   }
 }
@@ -1303,6 +1823,7 @@ void RealtimeControlPanel::save(rviz_common::Config i_config) const {
       "realtime_coordinate_profile",
       m_rgCoordinateProfile ? "rg" : "2fg");
   m_panelSettings.writeString("realtime_command_topic", m_commandTopic);
+  m_panelSettings.writeString("realtime_stop_service", m_configuredStopService);
   m_panelSettings.writeString("realtime_state_topic", m_stateTopic);
   m_panelSettings.writeString("limits_topic", m_limitsTopic);
   m_panelSettings.writeString("gripper_state_topic", m_gripperStateTopic);

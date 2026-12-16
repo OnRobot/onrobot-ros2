@@ -11,7 +11,7 @@ Visualization Manager:
     - Alpha: 1
       Class: rviz_default_plugins/RobotModel
       Description Source: Topic
-      Description Topic: /robot_description
+      Description Topic: robot_description
       Enabled: true
       Name: 2FG14 Model
       Visual Enabled: true

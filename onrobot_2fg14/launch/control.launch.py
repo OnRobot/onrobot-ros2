@@ -5,7 +5,6 @@ from launch.actions import DeclareLaunchArgument, EmitEvent, OpaqueFunction
 from launch.actions import RegisterEventHandler
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
-from launch.substitutions import Command
 from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
 
@@ -13,6 +12,7 @@ from launch_ros.actions import Node
 from launch_ros.descriptions import Parameter
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from onrobot_gripper_description.configuration import Configured2fg14Description
 
 
 def _ros_double_literal(value):
@@ -27,6 +27,20 @@ def _validate_conventional_speed(context):
     """Reject an invalid 2FG conventional speed before starting the stack."""
     value = LaunchConfiguration('conventional_speed_percent').perform(context).strip()
     backend = LaunchConfiguration('backend').perform(context)
+    selection = LaunchConfiguration('isaac_controller', default='joint_drive').perform(context)
+    if selection == 'conventional' and (
+            backend != 'isaac' or
+            LaunchConfiguration('start_realtime_controller').perform(context) == 'true' or
+            LaunchConfiguration('grip_direction').perform(context) != 'external'):
+        raise RuntimeError(
+            'Conventional Isaac requires backend:=isaac and external conventional control')
+    if LaunchConfiguration('grip_direction').perform(context) == 'internal':
+        if LaunchConfiguration('start_realtime_controller').perform(context) == 'true':
+            raise RuntimeError('Internal grip is conventional only')
+        if not any(LaunchConfiguration(key).perform(context)
+                   for key in ('tool_configuration', 'mounting', 'fingertip')):
+            raise RuntimeError(
+                'Internal grip requires a tool configuration or standard assembly selectors')
     try:
         speed = int(value)
     except ValueError as error:
@@ -34,7 +48,9 @@ def _validate_conventional_speed(context):
             'conventional_speed_percent must be an integer from 1 to 100') from error
     if str(speed) != value or speed < 1 or speed > 100:
         raise RuntimeError('conventional_speed_percent must be an integer from 1 to 100')
-    if backend == 'isaac' and speed != 50:
+    if (backend == 'isaac' and
+            LaunchConfiguration('isaac_controller', default='joint_drive').perform(
+                context) == 'joint_drive' and speed != 50):
         raise RuntimeError(
             'conventional_speed_percent is unavailable for backend:=isaac; '
             'Isaac has no verified percentage-to-motion mapping')
@@ -81,30 +97,26 @@ def generate_launch_description():
     controller_manager = LaunchConfiguration('controller_manager')
     gripper_stall_timeout = LaunchConfiguration('gripper_stall_timeout_s')
     share = FindPackageShare('onrobot_2fg14')
-    robot_description = ParameterValue(
-        Command([
-            'xacro ',
-            PathJoinSubstitution([share, 'urdf', description_file]),
-            ' host:=', host,
-            ' port:=', port,
-            ' transport:=', transport,
-            ' serial_device:=', serial_device,
-            ' baud_rate:=', baud_rate,
-            ' rtu_parity:=', rtu_parity,
-            ' slave_id:=', slave_id,
-            ' connect_timeout_ms:=', connect_timeout,
-            ' read_timeout_ms:=', read_timeout,
-            ' write_timeout_ms:=', write_timeout,
-            ' backend:=', backend,
-            ' isaac_joint_commands_topic:=', isaac_commands,
-            ' isaac_joint_states_topic:=', isaac_states,
-            ' isaac_state_timeout_ms:=', isaac_state_timeout,
-            ' realtime_update_rate_hz:=', realtime_update_rate,
-            ' supply_power_w:=', supply_power,
-            ' conventional_speed_percent:=', conventional_speed,
-        ]),
-        value_type=str,
-    )
+    configured_description = Configured2fg14Description.create(
+        PathJoinSubstitution([share, 'urdf', description_file]), {
+            'host': host, 'port': port, 'transport': transport,
+            'serial_device': serial_device, 'baud_rate': baud_rate,
+            'rtu_parity': rtu_parity, 'slave_id': slave_id,
+            'connect_timeout_ms': connect_timeout, 'read_timeout_ms': read_timeout,
+            'write_timeout_ms': write_timeout, 'backend': backend,
+            'isaac_controller': LaunchConfiguration('isaac_controller'),
+            'fake_motion_mode': LaunchConfiguration('fake_motion_mode'),
+            'fake_motion_speed_m_s': LaunchConfiguration('fake_motion_speed_m_s'),
+            'fake_stall': LaunchConfiguration('fake_stall'),
+            'isaac_joint_commands_topic': isaac_commands,
+            'isaac_joint_states_topic': isaac_states,
+            'isaac_state_timeout_ms': isaac_state_timeout,
+            'realtime_update_rate_hz': realtime_update_rate,
+            'supply_power_w': supply_power,
+            'conventional_speed_percent': conventional_speed,
+            'robot_side_qc': LaunchConfiguration('robot_side_qc'),
+        })
+    robot_description = ParameterValue(configured_description, value_type=str)
     controllers = PathJoinSubstitution([
         share, 'config', 'ros2_control_controllers.yaml'])
 
@@ -125,13 +137,8 @@ def generate_launch_description():
             name='controller_manager',
             output='screen',
             parameters=[
-                {'robot_description': robot_description},
                 controllers,
-                {
-                    'hardware_components_initial_state.'
-                    'shutdown_on_initial_state_failure': False,
-                    'use_sim_time': use_sim_time,
-                },
+                Parameter('use_sim_time', use_sim_time, value_type=bool),
                 Parameter(
                     'update_rate', controller_manager_update_rate,
                     value_type=int),
@@ -144,28 +151,52 @@ def generate_launch_description():
         manager = controller_manager.perform(context)
         realtime = start_realtime.perform(context) == 'true'
         state_rate = _ros_double_literal(state_publish_rate.perform(context))
+        configured_description.perform(context)
+        assembly = configured_description.resolved
+        direction = LaunchConfiguration('grip_direction').perform(context)
+        directional = bool(
+            assembly and assembly['capabilities'].get('internal_span_mapping', False))
+        if direction == 'internal' and not directional:
+            raise RuntimeError('The selected assembly has no internal contact-span mapping')
+        conventional_controller = ('internal_gripper_controller' if direction == 'internal'
+                                   else 'gripper_controller')
 
         def spawner(name, inactive=False):
             arguments = [name]
-            if name == 'gripper_controller':
+            if name == conventional_controller:
                 controller_arguments = (
                     '--ros-args -p stall_timeout:=' +
                     gripper_stall_timeout.perform(context))
-                if backend.perform(context) == 'isaac':
+                controller_arguments += (
+                    ' -p directional_control:=' + ('true' if directional else 'false'))
+                if (backend.perform(context) == 'isaac' and
+                        LaunchConfiguration('isaac_controller', default='joint_drive').perform(
+                            context) == 'joint_drive'):
                     controller_arguments += ' -p conventional_speed_control:=false'
                 else:
                     controller_arguments += (
                         ' -p conventional_speed_percent:=' +
                         conventional_speed.perform(context))
+                if LaunchConfiguration('isaac_controller', default='joint_drive').perform(
+                        context) == 'conventional':
+                    controller_arguments += (
+                        ' -p goal_tolerance:=0.0005 -p validate_conventional_limits:=true')
                 arguments.extend([
                     '--controller-ros-args',
                     controller_arguments,
                 ])
             if name == 'gripper_state_broadcaster':
+                state_arguments = '--ros-args -p publish_rate:=' + state_rate
+                if LaunchConfiguration('isaac_controller', default='joint_drive').perform(
+                        context) == 'conventional':
+                    state_arguments += ' -p mapping_source:=declarative'
+                if assembly:
+                    state_arguments += (
+                        ' -p finger_profile_name:=assembly_' + assembly['assembly_hash'] +
+                        ' -p finger_profile_revision:=assembly_' + str(assembly['revision']))
                 arguments.extend([
                     '--controller-ros-args',
-                    '--ros-args -p publish_rate:=' +
-                    state_rate,
+                    state_arguments,
                 ])
             if name == 'realtime_controller':
                 arguments.extend([
@@ -184,7 +215,7 @@ def generate_launch_description():
         limits = spawner('parallel_gripper_limit_broadcaster')
         state = spawner('gripper_state_broadcaster')
         recovery = spawner('recovery_controller')
-        gripper = spawner('gripper_controller', inactive=realtime)
+        gripper = spawner(conventional_controller, inactive=realtime)
         realtime_controller = spawner(
             'realtime_controller', inactive=not realtime)
         return [
@@ -232,6 +263,22 @@ def generate_launch_description():
     ])
 
     return LaunchDescription([
+        DeclareLaunchArgument('isaac_controller', default_value='joint_drive',
+                              choices=['joint_drive', 'conventional'],
+                              description=(
+                                  'Conventional Isaac supports standard silicone fingers '
+                                  'with inward or outward mounting')),
+        DeclareLaunchArgument('configuration_mismatch_policy', default_value='update',
+                              choices=['update', 'reject']),
+        DeclareLaunchArgument('grip_direction', default_value='external',
+                              choices=['external', 'internal']),
+        DeclareLaunchArgument('extension', default_value=''),
+        DeclareLaunchArgument('tool_configuration', default_value='',
+                              description='Assembly YAML with device settings for real control'),
+        DeclareLaunchArgument('mounting', default_value='',
+                              description='Standard inward/outward mounting (fake/Isaac only)'),
+        DeclareLaunchArgument('fingertip', default_value='',
+                              description='Standard fingertip assembly (standard_silicone)'),
         DeclareLaunchArgument('host', default_value='127.0.0.1'),
         DeclareLaunchArgument('port', default_value='502'),
         DeclareLaunchArgument(
@@ -262,7 +309,16 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'backend', default_value='real',
             choices=['real', 'fake', 'isaac']),
+        DeclareLaunchArgument(
+            'fake_motion_mode', default_value='auto',
+            choices=['auto', 'unloaded', 'instant'],
+            description='Fake motion: auto uses unloaded motion unless a fixed speed is set'),
+        DeclareLaunchArgument('fake_motion_speed_m_s', default_value='0.0'),
+        DeclareLaunchArgument('fake_stall', default_value='0', choices=['0', '1']),
         DeclareLaunchArgument('frame_prefix', default_value=''),
+        DeclareLaunchArgument('robot_side_qc', default_value='true',
+                              choices=['true', 'false'],
+                              description='Include the robot-side Quick Changer'),
         DeclareLaunchArgument(
             'description_xacro',
             default_value='realmesh_onrobot_2fg14.urdf.xacro'),

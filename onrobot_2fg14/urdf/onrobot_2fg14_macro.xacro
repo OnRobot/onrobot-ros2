@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
+    <xacro:include filename="$(find onrobot_gripper_description)/urdf/quick_changer.xacro"/>
+
     <!-- ================= Xacro arguments ================= -->
 
       <xacro:arg name="mesh_path" default="package://onrobot_2fg14/meshes"/>
@@ -16,7 +18,9 @@
       <xacro:arg name="finger_velocity" default="0.45"/>
 
   <xacro:macro name="onrobot_2fg14"
-               params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0'">
+               params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' fingertip_orientation:='$(arg fingertip_orientation)' use_standard_fingertips:='$(arg use_standard_fingertips)' robot_side_qc:='$(arg robot_side_qc)'">
+    <!-- Per-instance choices; global Xacro arguments remain defaults. -->
+    <xacro:property name="fingertip_orientation" value="${dict(inward='inwards', inwards='inwards', outward='outwards', outwards='outwards')[fingertip_orientation]}" lazy_eval="false"/>
     <xacro:if value="${parent != ''}">
       <joint name="${prefix}mount_joint" type="fixed">
         <parent link="${parent}"/>
@@ -35,7 +39,7 @@
 
       <!-- ================= Fingertip orientation ================= -->
 
-      <xacro:if value="${'$(arg fingertip_orientation)' == 'outwards'}">
+      <xacro:if value="${fingertip_orientation == 'outwards'}">
         <xacro:property name="fingertip_roll_vis" value="-${x_half_pi}"/>    
         <xacro:property name="fingertip_pitch_vis" value="0"/>
         <xacro:property name="fingertip_yaw_vis" value="0"/>
@@ -45,7 +49,7 @@
 
       </xacro:if>
 
-      <xacro:unless value="${'$(arg fingertip_orientation)' == 'outwards'}">
+      <xacro:unless value="${fingertip_orientation == 'outwards'}">
         <xacro:property name="fingertip_roll_vis" value="${x_half_pi}"/>    
         <xacro:property name="fingertip_pitch_vis" value="0"/>
         <xacro:property name="fingertip_yaw_vis" value="0"/>
@@ -58,6 +62,7 @@
       <!-- ================= Base link ================= -->
 
       <link name="${prefix}base_link">
+        <xacro:if value="${robot_side_qc}">
         <inertial>
           <origin
             xyz="-0.00015729 3.543E-05 0.069388"
@@ -71,6 +76,10 @@
             iyz="-2.7094E-07"
             izz="0.0019805" />
         </inertial>
+        </xacro:if>
+        <xacro:unless value="${robot_side_qc}">
+          <xacro:onrobot_qc_tool_inertial model="2fg14"/>
+        </xacro:unless>
 
         <visual>
           <origin
@@ -81,23 +90,26 @@
           </geometry>
         </visual>
 
-        <collision>
-          <origin xyz="0 0 0.057025" rpy="0 0 0" />
-          <geometry>
-            <box size="0.115 0.070 0.11925" />
-          </geometry>
-        </collision>
+        <visual name="tool_side_qc_parts">
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+          <geometry><mesh filename="$(arg mesh_path)/tool_side_qc_parts.dae"/></geometry>
+        </visual>
+        <xacro:if value="${robot_side_qc}">
+          <visual name="robot_side_qc">
+            <origin xyz="0 0 0.0138" rpy="0 3.14159265359 1.57079632679"/>
+            <geometry><mesh filename="$(arg mesh_path)/robot_side_qc.dae"/></geometry>
+          </visual>
+        </xacro:if>
+
+        <xacro:property name="base_collision_meshes" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/quick_changer.yaml')['2fg14']['base_collision_meshes']}"/>
+        <xacro:onrobot_qc_collision_set names="${base_collision_meshes}" directory="$(arg mesh_path)/base_collisions" name_prefix="base_component_" xyz="0 0 0"/>
+        <xacro:if value="${robot_side_qc}">
+          <xacro:property name="receiver_collision_meshes" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/quick_changer.yaml')['2fg14']['receiver_collision_meshes']}"/>
+          <xacro:onrobot_qc_collision_set names="${receiver_collision_meshes}" directory="$(arg mesh_path)/receiver_collisions" name_prefix="robot_side_qc_component_" xyz="0 0 0"/>
+        </xacro:if>
       </link>
 
-      <!-- ================= Task aperture coordinate ================= -->
-
-      <link name="${prefix}task_aperture_link"/>
-      <joint name="${prefix}grip_stroke" type="prismatic">
-        <parent link="${prefix}base_link" />
-        <child link="${prefix}task_aperture_link" />
-        <axis xyz="1 0 0" />
-        <limit lower="0" upper="$(arg task_aperture)" effort="$(arg finger_effort)" velocity="$(arg finger_velocity)" />
-      </joint>
+      <xacro:onrobot_qc_tool_mount prefix="${prefix}" parent="${prefix}base_link" xyz="0 0 0.0136"/>
 
       <!-- ================= Right finger base ================= -->
 
@@ -143,12 +155,12 @@
 
       <!-- ================= Right fingertip ================= -->
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <link name="${prefix}right_fingertip_link">
         <inertial>
           <origin
-            xyz="0.01595 -2.6319E-06 0.0073333"
-            rpy="${x_pi} 0 0" />
+            xyz="0.01595 ${-2.6319E-06 * (1 if fingertip_orientation == 'outwards' else -1)} ${0.0073333 * (1 if fingertip_orientation == 'outwards' else -1)}"
+            rpy="${x_pi if fingertip_orientation == 'outwards' else 0} 0 0" />
           <mass value="0.053363" />
           <inertia
             ixx="9.7475E-06"
@@ -198,7 +210,7 @@
         <child link="${prefix}right_finger_mount" />
       </joint>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <joint name="${prefix}right_fingertip_joint" type="fixed">
         <origin xyz="0 0 0" rpy="0 0 0" />
         <parent link="${prefix}right_finger_mount" />
@@ -254,12 +266,12 @@
 
       <!-- ================= Left fingertip ================= -->
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <link name="${prefix}left_fingertip_link">
         <inertial>
           <origin
-            xyz="0.015961 -2.5916E-08 0.0073333"
-            rpy="${x_pi} 0 0" />
+            xyz="0.015961 ${-2.5916E-08 * (1 if fingertip_orientation == 'outwards' else -1)} ${0.0073333 * (1 if fingertip_orientation == 'outwards' else -1)}"
+            rpy="${x_pi if fingertip_orientation == 'outwards' else 0} 0 0" />
           <mass value="0.053363" />
           <inertia
             ixx="9.7475E-06"
@@ -309,7 +321,7 @@
         <child link="${prefix}left_finger_mount" />
       </joint>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <joint name="${prefix}left_fingertip_joint" type="fixed">
         <origin xyz="0 0 0" rpy="0 0 0" />
         <parent link="${prefix}left_finger_mount" />
@@ -317,7 +329,7 @@
       </joint>
       </xacro:if>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <gazebo reference="${prefix}right_fingertip_link">
         <mu1>${fingertip_mu}</mu1>
         <mu2>${fingertip_mu}</mu2>

@@ -5,7 +5,6 @@ from launch.actions import DeclareLaunchArgument, EmitEvent, OpaqueFunction
 from launch.actions import RegisterEventHandler
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
-from launch.substitutions import Command
 from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
 
@@ -13,6 +12,7 @@ from launch_ros.actions import Node
 from launch_ros.descriptions import Parameter
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from onrobot_gripper_description.configuration import ConfiguredGripperDescription
 
 
 def _ros_double_literal(value):
@@ -32,6 +32,19 @@ def _chain_on_success(next_action, controller_name):
             f'controller spawner {controller_name} exited with '
             f'code {event.returncode}')))]
     return on_exit
+
+
+def _validate_conventional_speed(context):
+    if LaunchConfiguration('isaac_controller', default='joint_drive').perform(
+            context) == 'conventional':
+        if (LaunchConfiguration('backend').perform(context) != 'isaac' or
+                LaunchConfiguration('start_realtime_controller', default='false').perform(
+                    context) == 'true' or
+                LaunchConfiguration('grip_direction', default='external').perform(
+                    context) != 'external'):
+            raise RuntimeError(
+                'Conventional Isaac RG requires external grip and the conventional controller')
+    return []
 
 
 def generate_launch_description():
@@ -61,29 +74,30 @@ def generate_launch_description():
     controller_manager = LaunchConfiguration('controller_manager')
     gripper_stall_timeout = LaunchConfiguration('gripper_stall_timeout_s')
     share = FindPackageShare('onrobot_rg6')
-    description = ParameterValue(Command([
-        'xacro ', PathJoinSubstitution([
-            share, 'urdf', 'realmesh_onrobot_rg6.urdf.xacro'
-        ]),
-        ' host:=', host,
-        ' port:=', port,
-        ' transport:=', transport,
-        ' serial_device:=', serial_device,
-        ' baud_rate:=', baud_rate,
-        ' rtu_parity:=', rtu_parity,
-        ' slave_id:=', slave_id,
-        ' connect_timeout_ms:=', connect_timeout,
-        ' read_timeout_ms:=', read_timeout,
-        ' write_timeout_ms:=', write_timeout,
-        ' backend:=', backend,
-        ' safe_width_min_mm:=0.0',
-        ' safe_width_max_mm:=160.0',
-        ' default_force_n:=20.0',
-        ' isaac_joint_commands_topic:=', isaac_commands,
-        ' isaac_joint_states_topic:=', isaac_states,
-        ' isaac_state_timeout_ms:=', isaac_state_timeout,
-        ' realtime_update_rate_hz:=', realtime_update_rate,
-    ]), value_type=str)
+    description_source = ConfiguredGripperDescription.create(
+        PathJoinSubstitution([share, 'urdf', 'realmesh_onrobot_rg6.urdf.xacro']), {
+            'host': host,
+            'port': port,
+            'transport': transport,
+            'serial_device': serial_device,
+            'baud_rate': baud_rate,
+            'rtu_parity': rtu_parity,
+            'slave_id': slave_id,
+            'connect_timeout_ms': connect_timeout,
+            'read_timeout_ms': read_timeout,
+            'write_timeout_ms': write_timeout,
+            'backend': backend,
+            'isaac_controller': LaunchConfiguration('isaac_controller'),
+            'fake_motion_mode': LaunchConfiguration('fake_motion_mode'),
+            'fake_motion_speed_m_s': LaunchConfiguration('fake_motion_speed_m_s'),
+            'fake_stall': LaunchConfiguration('fake_stall'),
+            'isaac_joint_commands_topic': isaac_commands,
+            'isaac_joint_states_topic': isaac_states,
+            'isaac_state_timeout_ms': isaac_state_timeout,
+            'realtime_update_rate_hz': realtime_update_rate,
+            'robot_side_qc': LaunchConfiguration('robot_side_qc', default='true'),
+        }, 'rg6')
+    description = ParameterValue(description_source, value_type=str)
     controllers = PathJoinSubstitution([
         FindPackageShare('onrobot_gripper_controllers'), 'config', 'rg.yaml'
     ])
@@ -94,6 +108,11 @@ def generate_launch_description():
         """Resolve the namespaced manager before registering exit handlers."""
         manager = controller_manager.perform(context)
         realtime = start_realtime_controller.perform(context) == 'true'
+        conventional = LaunchConfiguration('isaac_controller').perform(context) == 'conventional'
+        description_source.perform(context)
+        identity = (' --param finger_profile_name:=assembly_' +
+                    description_source.resolved['assembly_hash']
+                    if description_source.resolved else '')
         state_rate = _ros_double_literal(state_publish_rate.perform(context))
 
         def spawner(name, inactive=False):
@@ -104,19 +123,26 @@ def generate_launch_description():
                 arguments.extend([
                     '--controller-ros-args',
                     '--ros-args -p stall_timeout:=' +
-                    gripper_stall_timeout.perform(context),
+                    gripper_stall_timeout.perform(context) + (
+                        ' -p goal_tolerance:=0.0005 -p validate_conventional_limits:=true '
+                        '-p model:=rg6' if conventional else ''),
                 ])
             if name == 'gripper_state_broadcaster':
                 arguments.extend([
                     '--controller-ros-args',
                     '--ros-args -p publish_rate:=' +
-                    state_rate,
+                    state_rate + identity,
                 ])
-            if name == 'realtime_controller':
+            if name == 'recovery_controller' and conventional:
                 arguments.extend([
                     '--controller-ros-args',
-                    '--ros-args -p state_publish_rate_hz:=' +
-                    state_rate,
+                    '--ros-args -p safety_status_supported:=false'])
+            if name == 'realtime_controller':
+                hardware = (' -p rg_hardware_model:=rg6'
+                            if backend.perform(context) == 'real' else '')
+                arguments.extend([
+                    '--controller-ros-args',
+                    '--ros-args -p state_publish_rate_hz:=' + state_rate + hardware,
                 ])
             arguments.extend(['--controller-manager', manager])
             return Node(
@@ -154,6 +180,17 @@ def generate_launch_description():
                     realtime_controller, 'gripper_controller'))),
         ]
     return LaunchDescription([
+        DeclareLaunchArgument('isaac_controller', default_value='joint_drive',
+                              choices=['joint_drive', 'conventional']),
+        DeclareLaunchArgument('extension', default_value=''),
+        DeclareLaunchArgument('tool_configuration', default_value=''),
+        DeclareLaunchArgument(
+            'configuration_mismatch_policy', default_value='update',
+            choices=['update', 'reject']),
+        DeclareLaunchArgument('mounting', default_value=''),
+        DeclareLaunchArgument('fingertip', default_value=''),
+        DeclareLaunchArgument('robot_side_qc', default_value='true',
+                              choices=['true', 'false']),
         DeclareLaunchArgument('host', default_value='127.0.0.1'),
         DeclareLaunchArgument('port', default_value='502'),
         DeclareLaunchArgument(
@@ -183,6 +220,12 @@ def generate_launch_description():
             description='Modbus write response timeout in milliseconds'),
         DeclareLaunchArgument('backend', default_value='real',
                               choices=['real', 'fake', 'isaac']),
+        DeclareLaunchArgument(
+            'fake_motion_mode', default_value='auto',
+            choices=['auto', 'unloaded', 'instant'],
+            description='Fake motion: auto uses unloaded motion unless a fixed speed is set'),
+        DeclareLaunchArgument('fake_motion_speed_m_s', default_value='0.0'),
+        DeclareLaunchArgument('fake_stall', default_value='0', choices=['0', '1']),
         DeclareLaunchArgument('frame_prefix', default_value=''),
         DeclareLaunchArgument(
             'start_realtime_controller', default_value='false'),
@@ -218,6 +261,7 @@ def generate_launch_description():
             'controller_manager', default_value=PathJoinSubstitution([
                 '/', LaunchConfiguration('namespace'), 'controller_manager']),
             description='Controller-manager service name for spawners'),
+        OpaqueFunction(function=_validate_conventional_speed),
         Node(package='robot_state_publisher',
              executable='robot_state_publisher',
              output='screen', parameters=[{
@@ -228,13 +272,8 @@ def generate_launch_description():
         Node(package='controller_manager', executable='ros2_control_node',
              name='controller_manager',
              output='screen', parameters=[
-                 {'robot_description': description}, controllers,
-                 state_parameters,
-                 {
-                     'hardware_components_initial_state.'
-                     'shutdown_on_initial_state_failure': False,
-                     'use_sim_time': use_sim_time,
-                 },
+                 controllers, state_parameters,
+                 Parameter('use_sim_time', use_sim_time, value_type=bool),
                  Parameter(
                      'update_rate', controller_manager_update_rate,
                      value_type=int),

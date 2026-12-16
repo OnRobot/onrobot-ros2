@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
+    <xacro:include filename="$(find onrobot_gripper_description)/urdf/quick_changer.xacro"/>
+
     <!-- ================= Xacro arguments ================= -->
 
       <xacro:arg name="mesh_path" default="package://onrobot_2fg14/meshes"/>
@@ -15,6 +17,9 @@
       <xacro:arg name="read_timeout_ms" default="1000"/>
       <xacro:arg name="write_timeout_ms" default="1000"/>
       <xacro:arg name="backend" default="real"/>
+      <xacro:arg name="fake_motion_mode" default="instant"/>
+      <xacro:arg name="fake_motion_speed_m_s" default="0.0"/>
+      <xacro:arg name="fake_stall" default="0"/>
       <xacro:arg name="isaac_joint_commands_topic" default="isaac_joint_commands"/>
       <xacro:arg name="isaac_joint_states_topic" default="isaac_joint_states"/>
       <xacro:arg name="isaac_state_timeout_ms" default="250"/>
@@ -35,7 +40,9 @@
       <xacro:arg name="finger_velocity" default="0.45"/>
 
   <xacro:macro name="onrobot_2fg14_realmesh"
-               params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' backend:='real' host:='127.0.0.1' port:='502' transport:='tcp' serial_device:='/dev/ttyUSB0' baud_rate:='1000000' rtu_parity:='even' slave_id:='65' connect_timeout_ms:='1000' read_timeout_ms:='1000' write_timeout_ms:='1000' include_task_coordinate:=true include_ros2_control:=true">
+               params="parent:='' prefix:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' backend:='real' fake_motion_mode:='$(arg fake_motion_mode)' fake_motion_speed_m_s:='$(arg fake_motion_speed_m_s)' fake_stall:='$(arg fake_stall)' host:='127.0.0.1' port:='502' transport:='tcp' serial_device:='/dev/ttyUSB0' baud_rate:='1000000' rtu_parity:='even' slave_id:='65' connect_timeout_ms:='1000' read_timeout_ms:='1000' write_timeout_ms:='1000' include_task_coordinate:=true include_ros2_control:=true fingertip_orientation:='$(arg fingertip_orientation)' use_standard_fingertips:='$(arg use_standard_fingertips)' robot_side_qc:='$(arg robot_side_qc)'">
+    <!-- Per-instance choices; global Xacro arguments remain defaults. -->
+    <xacro:property name="fingertip_orientation" value="${dict(inward='inwards', inwards='inwards', outward='outwards', outwards='outwards')[fingertip_orientation]}" lazy_eval="false"/>
     <xacro:if value="${parent != ''}">
       <joint name="${prefix}mount_joint" type="fixed">
         <parent link="${parent}"/>
@@ -52,7 +59,7 @@
 
       <!-- ================= Fingertip orientation ================= -->
 
-      <xacro:if value="${'$(arg fingertip_orientation)' == 'outwards'}">
+      <xacro:if value="${fingertip_orientation == 'outwards'}">
         <xacro:property name="fingertip_roll_vis" value="-${x_half_pi}"/>    
         <xacro:property name="fingertip_pitch_vis" value="0"/>
         <xacro:property name="fingertip_yaw_vis" value="0"/>
@@ -62,7 +69,7 @@
         <xacro:property name="fingertip_yaw_col" value="0"/>
       </xacro:if>
 
-      <xacro:unless value="${'$(arg fingertip_orientation)' == 'outwards'}">
+      <xacro:unless value="${fingertip_orientation == 'outwards'}">
         <xacro:property name="fingertip_roll_vis" value="${x_half_pi}"/>    
         <xacro:property name="fingertip_pitch_vis" value="0"/>
         <xacro:property name="fingertip_yaw_vis" value="0"/>
@@ -75,6 +82,7 @@
       <!-- ================= Base link ================= -->
 
       <link name="${prefix}base_link">
+        <xacro:if value="${robot_side_qc}">
         <inertial>
           <origin
             xyz="-0.00015729 3.543E-05 0.069388"
@@ -88,6 +96,10 @@
             iyz="-2.7094E-07"
             izz="0.0019805" />
         </inertial>
+        </xacro:if>
+        <xacro:unless value="${robot_side_qc}">
+          <xacro:onrobot_qc_tool_inertial model="2fg14"/>
+        </xacro:unless>
 
         <visual>
           <origin
@@ -98,27 +110,27 @@
           </geometry>
         </visual>
 
-        <collision>
-          <origin
-            xyz="0 0 0"
-            rpy="0 0 0" />
-          <geometry>
-            <mesh filename="$(arg mesh_path)/base_link.STL" />
-          </geometry>
-        </collision>
+        <visual name="tool_side_qc_parts">
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+          <geometry><mesh filename="$(arg mesh_path)/tool_side_qc_parts.dae"/></geometry>
+        </visual>
+
+        <xacro:if value="${robot_side_qc}">
+          <visual name="robot_side_qc">
+            <origin xyz="0 0 0.0138" rpy="0 3.14159265359 1.57079632679"/>
+            <geometry><mesh filename="$(arg mesh_path)/robot_side_qc.dae"/></geometry>
+          </visual>
+        </xacro:if>
+
+        <xacro:property name="base_collision_meshes" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/quick_changer.yaml')['2fg14']['base_collision_meshes']}"/>
+        <xacro:onrobot_qc_collision_set names="${base_collision_meshes}" directory="$(arg mesh_path)/base_collisions" name_prefix="base_component_" xyz="0 0 0"/>
+        <xacro:if value="${robot_side_qc}">
+          <xacro:property name="receiver_collision_meshes" value="${xacro.load_yaml('$(find onrobot_gripper_description)/config/quick_changer.yaml')['2fg14']['receiver_collision_meshes']}"/>
+          <xacro:onrobot_qc_collision_set names="${receiver_collision_meshes}" directory="$(arg mesh_path)/receiver_collisions" name_prefix="robot_side_qc_component_" xyz="0 0 0"/>
+        </xacro:if>
       </link>
 
-      <!-- ================= Task aperture coordinate ================= -->
-
-      <xacro:if value="${include_task_coordinate}">
-        <link name="${prefix}task_aperture_link"/>
-        <joint name="${prefix}grip_stroke" type="prismatic">
-          <parent link="${prefix}base_link" />
-          <child link="${prefix}task_aperture_link" />
-          <axis xyz="1 0 0" />
-          <limit lower="0" upper="$(arg task_aperture)" effort="$(arg finger_effort)" velocity="$(arg finger_velocity)" />
-        </joint>
-      </xacro:if>
+      <xacro:onrobot_qc_tool_mount prefix="${prefix}" parent="${prefix}base_link" xyz="0 0 0.0136"/>
 
       <!-- ================= Right finger base ================= -->
 
@@ -171,12 +183,12 @@
 
       <!-- ================= Right fingertip ================= -->
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <link name="${prefix}right_fingertip_link">
         <inertial>
           <origin
-            xyz="0.01595 -2.6319E-06 0.0073333"
-            rpy="${x_pi} 0 0" />
+            xyz="0.01595 ${-2.6319E-06 * (1 if fingertip_orientation == 'outwards' else -1)} ${0.0073333 * (1 if fingertip_orientation == 'outwards' else -1)}"
+            rpy="${x_pi if fingertip_orientation == 'outwards' else 0} 0 0" />
           <mass value="0.053363" />
           <inertia
             ixx="9.7475E-06"
@@ -215,7 +227,7 @@
         <child link="${prefix}right_finger_mount" />
       </joint>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <joint name="${prefix}right_fingertip_joint" type="fixed">
         <origin xyz="0 0 0" rpy="0 0 0" />
         <parent link="${prefix}right_finger_mount" />
@@ -278,12 +290,12 @@
 
       <!-- ================= Left fingertip ================= -->
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <link name="${prefix}left_fingertip_link">
         <inertial>
           <origin
-            xyz="0.015961 -2.5916E-08 0.0073333"
-            rpy="${x_pi} 0 0" />
+            xyz="0.015961 ${-2.5916E-08 * (1 if fingertip_orientation == 'outwards' else -1)} ${0.0073333 * (1 if fingertip_orientation == 'outwards' else -1)}"
+            rpy="${x_pi if fingertip_orientation == 'outwards' else 0} 0 0" />
           <mass value="0.053363" />
           <inertia
             ixx="9.7475E-06"
@@ -322,7 +334,7 @@
         <child link="${prefix}left_finger_mount" />
       </joint>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <joint name="${prefix}left_fingertip_joint" type="fixed">
         <origin xyz="0 0 0" rpy="0 0 0" />
         <parent link="${prefix}left_finger_mount" />
@@ -330,7 +342,7 @@
       </joint>
       </xacro:if>
 
-      <xacro:if value="$(arg use_standard_fingertips)">
+      <xacro:if value="${use_standard_fingertips}">
       <gazebo reference="${prefix}right_fingertip_link">
         <mu1>${fingertip_mu}</mu1>
         <mu2>${fingertip_mu}</mu2>
@@ -379,6 +391,9 @@
               <param name="isaac_joint_commands_topic">$(arg isaac_joint_commands_topic)</param>
               <param name="isaac_joint_states_topic">$(arg isaac_joint_states_topic)</param>
               <param name="isaac_state_timeout_ms">$(arg isaac_state_timeout_ms)</param>
+              <param name="fake_motion_mode">${fake_motion_mode}</param>
+              <param name="fake_motion_speed_m_s">${fake_motion_speed_m_s}</param>
+              <param name="fake_stall">${fake_stall}</param>
               <param name="fake_task_min_m">0.0</param>
               <param name="fake_task_max_m">$(arg task_aperture)</param>
               <param name="default_force_n">40.0</param>
@@ -389,7 +404,7 @@
               <param name="realtime_command_timeout_ms">100</param>
               <param name="realtime_maximum_consecutive_failures">3</param>
             </hardware>
-            <joint name="${prefix}grip_stroke">
+            <gpio name="${prefix}grip_stroke">
               <command_interface name="position" />
               <command_interface name="effort" />
               <command_interface name="realtime_mode" />
@@ -409,6 +424,14 @@
               <state_interface name="velocity" />
               <state_interface name="effort" />
               <state_interface name="task_position_valid" />
+              <xacro:if value="${backend == 'real'}">
+                <state_interface name="contact_span_source" />
+                <state_interface name="internal_span" />
+                <state_interface name="internal_span_valid" />
+                <state_interface name="internal_limits_valid" />
+                <state_interface name="minimum_internal_span" />
+                <state_interface name="maximum_internal_span" />
+              </xacro:if>
               <state_interface name="force_valid" />
               <state_interface name="busy" />
               <state_interface name="grip_detected" />
@@ -422,6 +445,7 @@
               <state_interface name="sample_age" />
               <state_interface name="requested_command_sequence" />
               <state_interface name="applied_command_sequence" />
+              <state_interface name="realtime_stop_ack_sequence" />
               <state_interface name="successful_cycles" />
               <state_interface name="failed_cycles" />
               <state_interface name="missed_deadlines" />
@@ -503,7 +527,7 @@
               <state_interface name="diagnostic_conventional_velocity_calibration" />
               <state_interface name="diagnostic_conventional_velocity_calibration_valid" />
               <state_interface name="diagnostic_conventional_default_force_n" />
-            </joint>
+            </gpio>
             <joint name="${prefix}finger_stroke">
               <state_interface name="position" />
               <state_interface name="velocity" />

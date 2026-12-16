@@ -2,19 +2,26 @@
 #include "onrobot_gripper_hardware/realtime_rejection.hpp"
 #include <onrobot_gripper_msgs/fault_recovery_protocol.hpp>
 
+#include "onrobot_gripper_hardware/command_sequence.hpp"
 #include "onrobot_gripper_hardware/command_stop_gate.hpp"
 
 #include <chrono>
 #include <cstdint>
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <hardware_interface/system_interface.hpp>
 #include <onrobot_tool_api/parallel_gripper_session.hpp>
+#include <onrobot_gripper_description/gripper_profile.hpp>
 #include <onrobot_gripper_msgs/diagnostic_interfaces.hpp>
 #include <rclcpp/macros.hpp>
+#include <rclcpp/timer.hpp>
+#include <rclcpp/service.hpp>
+#include <std_srvs/srv/trigger.hpp>
+#include <onrobot_gripper_msgs/srv/set_rg2_ft_proximity_offsets.hpp>
 
 #include "onrobot_gripper_hardware/gripper_semantics.hpp"
 
@@ -50,6 +57,10 @@ public:
   /// action cancellation to pass Stop while the controller owns the joint.
   std::vector<hardware_interface::CommandInterface::SharedPtr>
   on_export_command_interfaces() override;
+  /// @brief Retire outgoing targets and track which controller owns this gripper.
+  hardware_interface::return_type perform_command_mode_switch(
+      const std::vector<std::string> &start,
+      const std::vector<std::string> &stop) override;
   /// @brief Connect the Tool API session and check the initial RG state.
   ///
   /// Applies the configured motion limits and communication timing. This
@@ -93,6 +104,9 @@ private:
   onrobot::ParallelGripperRecoveryState m_cachedRecovery{};
   uint64_t m_recoverySdkSequence{0};
   CommandStopGate command_stop_gate_;
+  ConventionalCommandClaim conventional_claim_;
+  std::string m_realtimeSequenceInterface;
+  bool m_realtimeClaimed{false};
   bool parseParameters();
   bool hasCommand(const hardware_interface::ComponentInfo &i_joint,
                   const std::string &i_name) const;
@@ -103,7 +117,15 @@ private:
   void resetReadCache();
 
   hardware_interface::HardwareInfo m_info;
-  std::unique_ptr<onrobot::ParallelGripperSession> m_session;
+  std::shared_ptr<onrobot::ParallelGripperSession> m_session;
+  onrobot::Rg2FtSessionOptions m_rg2ftOptions;
+  rclcpp::TimerBase::SharedPtr m_rg2ftTelemetryTimer;
+  std::array<rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr, 2> m_rg2ftSettingsServices;
+  rclcpp::Service<onrobot_gripper_msgs::srv::SetRg2FtProximityOffsets>::SharedPtr m_rg2ftOffsetService;
+  void startRg2FtTelemetry();
+  std::optional<onrobot::FingerConfigurationRequest> m_requestedFingers;
+  uint64_t m_loggedFingerConfigurationAttempt{0};
+  std::unique_ptr<onrobot_gripper_description::GripperProfile> m_assemblyProfile;
   std::unique_ptr<RgCadKinematics> m_cadKinematics;
   bool m_visualGapFromAperture{false};
   onrobot::ParallelGripperState m_cachedState{};
@@ -180,10 +202,13 @@ private:
   double m_lastFingerAngleRad{0.0};
   std::chrono::steady_clock::time_point m_lastReceivedAt{};
   uint64_t m_lastSampleSequence{0};
+  uint64_t m_lastConventionalSessionSequence{0};
   uint64_t m_lastRealtimeSequence{0};
   RealtimeRejection m_realtimeRejection;
   uint64_t m_lastFaultRecoverySequence{0};
   uint64_t m_pendingStopSessionSequence{0};
+  uint64_t m_pendingRealtimeStopToken{0};
+  double m_realtimeStopAck{0};
   double m_retiredPositionCommand{0.0};
   bool m_recoveryPending{false};
   bool m_conventionalRecoveryGate{false};

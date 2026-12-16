@@ -1,14 +1,16 @@
-# OnRobot parallel-gripper bringup
+# OnRobot gripper bringup
 
 This package is the model-neutral entry point for the supported parallel
 grippers.
-It selects 2FG7, 2FG14, RG2, or RG6 while preserving the same conventional
+It selects 2FG7, 2FG14, RG2, RG6 or RG2-FT while preserving the same conventional
 action name and controller interfaces.
 
 ```bash
 ros2 launch onrobot_gripper_bringup gripper.launch.py \
   model:=2fg7 backend:=fake
 ```
+
+For VG10/VGC10, use the separate [vacuum control launch](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_gripper_demos/doc/VACUUM_CONTROL.md).
 
 This is a headless launch. Use `onrobot_gripper_demos/showcase.launch.py` when
 you need RViz and the optional operator panels.
@@ -35,6 +37,18 @@ same state used by RViz. The typed state also retains the separate raw
 mechanism measurement.
 The control panel waits for backend-published task-aperture limits instead of
 using static model guesses.
+
+Configured 2FG assemblies can select `grip_direction:=internal` for conventional
+internal gripping. This starts the separate internal-span action controller;
+typed task aperture keeps its external-gap meaning. See
+[finger configuration and internal gripping](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_gripper_description/doc/tool_configuration.md)
+for the required assembly selection, action fields and panel controls.
+
+## Physical connections and update rates
+
+Before using real hardware, follow the
+[commissioning guide](https://github.com/OnRobot/onrobot-ros2/blob/main/docs/hardware-commissioning.md). Use one command owner
+per gripper and one Modbus master per serial bus.
 
 The same launch path supports direct Modbus RTU for real hardware. Set
 `transport:=rtu`, `serial_device:=...`, `baud_rate:=115200` or `1000000`, and
@@ -102,6 +116,8 @@ firmware resets the setting to 14 W at power-up. Select a value in the range
 value managed outside this driver. The setting limits force holding, not the
 realtime travel-speed command.
 
+## State and recovery
+
 Every control launch also activates `gripper_state_broadcaster`. It publishes
 the same `onrobot_gripper_msgs/msg/GripperState` message type on
 `/gripper_state_broadcaster/state` in conventional and realtime modes, plus a
@@ -124,8 +140,10 @@ while a transient sample is invalid; its validity flags and unavailable values
 remain explicit, and a reset or device fault clears that pose. This does not
 replace unavailable task-position feedback used by action controllers.
 
-The always-active `recovery_controller` exposes that explicit action without
-claiming the position or realtime motion resources:
+The always-active `recovery_controller` exposes recovery without claiming
+position or realtime motion resources. Check the reported fault and the
+[recovery conditions](https://github.com/OnRobot/onrobot-ros2/blob/main/docs/state-diagnostics-and-recovery.md)
+before requesting it:
 
 ```bash
 ros2 service call /recovery_controller/recover std_srvs/srv/Trigger '{}'
@@ -135,7 +153,8 @@ The service accepts requests only while the recovery controller is active and
 the device reports a recoverable fault. A successful response means the request
 was queued, not that the hardware admitted it or that reconnection succeeded.
 Use `/gripper_state_broadcaster/state`, `/diagnostics`, and the controller log
-to observe admission and completion. The typed state reports
+to check whether the request was accepted and whether recovery completed.
+The typed state reports
 `CONNECTION_RECOVERING` while the worker reconnects and returns to
 `CONNECTION_FAULTED` if recovery fails. A rejected request is not retried
 automatically. After correcting the cause, submit a new request if the device
@@ -152,7 +171,10 @@ and contact-stall outcomes using normal ROS action semantics.
 ## Isaac Sim backend
 
 The Isaac backend supports the versioned 2FG7, 2FG14, RG2, and RG6 assets
-through the same ROS interfaces. Select the model whose USD bridge is running:
+through the same ROS interfaces. RG2-FT uses its [dedicated Isaac 6.2 bridge](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_gripper_isaac/README.md#rg2-ft-motion-and-fingertip-sensors).
+For the 2FG7 example, first start `run_ros_bridge.py --model 2fg7`
+from the Isaac Sim installation. Use the same model name in both processes.
+Then launch ROS:
 
 ```bash
 ros2 launch onrobot_gripper_bringup gripper.launch.py \
@@ -161,8 +183,7 @@ ros2 launch onrobot_gripper_bringup gripper.launch.py \
 
 To add RViz, launch the same backend through `onrobot_gripper_demos`.
 
-Start `run_ros_bridge.py --model 2fg7` from the Isaac Sim installation first,
-substituting the same model name in both processes. Each passing report records
+Each passing report records
 the asset, runner, configuration, and Isaac Sim version actually exercised.
 The model-neutral launch automatically enables simulation time. Conventional
 control uses the same standard action; adding

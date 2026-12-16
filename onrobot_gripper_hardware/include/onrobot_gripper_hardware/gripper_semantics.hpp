@@ -68,7 +68,7 @@ private:
   double m_fingerJointUpperRad;
 };
 
-/// @brief Convert between fingertip gap and joint angle for the standard RG CAD tips.
+/// @brief Convert between fingertip gap and joint angle for inward-mounted RG rubber tips.
 ///
 /// The supplied tips face inward. A CAD joint angle of zero does not mean the
 /// fingertips touch. The calculation accounts for the sideways link offset and
@@ -78,6 +78,8 @@ class RgCadKinematics {
 public:
   /// @param i_rg6 True for RG6 geometry; false for RG2 geometry.
   explicit RgCadKinematics(bool i_rg6);
+  enum class Fingertip { Standard, X };
+  RgCadKinematics(bool i_rg6, Fingertip i_fingertip);
   /// Convert gap in metres to CAD joint angle in radians. A negative gap is
   /// displayed as fingertip contact.
   double widthToFingerAngle(double i_widthM) const;
@@ -85,6 +87,8 @@ public:
   double fingerAngleToWidth(double i_angleRad) const;
   /// Offset added to the device angle to obtain the CAD joint angle, in radians.
   double cadZeroPhase() const;
+  /// Change in aperture per radian at the supplied CAD joint angle, in m/rad.
+  double apertureJacobian(double i_angleRad) const;
 
 private:
   double m_linkLengthM;

@@ -1,0 +1,78 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="vgp20_parts" params="parts prefix">
+    <xacro:if value="${len(parts) > 0}">
+      <xacro:property name="part" value="${parts[0]}"/>
+      <visual name="${prefix}vgp20_${part['name']}_visual">
+        <origin xyz="${' '.join(str(v) for v in part['xyz_m'])}" rpy="${' '.join(str(v) for v in part['rpy_rad'])}"/>
+        <geometry><mesh filename="${part['visual']}"/></geometry>
+        <xacro:if value="${part['component'] == 'cup_40'}">
+          <material name="${prefix}vgp20_cup"><color rgba="0.93 0.94 0.94 0.9"/></material>
+        </xacro:if>
+      </visual>
+      <collision name="${prefix}vgp20_${part['name']}_collision">
+        <origin xyz="${' '.join(str(v) for v in part['xyz_m'])}" rpy="${' '.join(str(v) for v in part['rpy_rad'])}"/>
+        <geometry><mesh filename="${part['collision']}"/></geometry>
+      </collision>
+      <xacro:vgp20_parts parts="${parts[1:]}" prefix="'${prefix}'"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="vgp20_frames" params="frames prefix">
+    <xacro:if value="${len(frames) > 0}">
+      <xacro:property name="frame" value="${frames[0]}"/>
+      <link name="${prefix}vgp20_${frame['name']}"/>
+      <joint name="${prefix}vgp20_${frame['name']}_joint" type="fixed">
+        <parent link="${prefix}vgp20_body"/>
+        <child link="${prefix}vgp20_${frame['name']}"/>
+        <origin xyz="${' '.join(str(v) for v in frame['xyz_m'])}" rpy="${' '.join(str(v) for v in frame['rpy_rad'])}"/>
+      </joint>
+      <xacro:vgp20_frames frames="${frames[1:]}" prefix="'${prefix}'"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="onrobot_vgp20" params="prefix:='' parent:='' origin_xyz:='0 0 0' origin_rpy:='0 0 0' include_robot_qc:=true mass_kg:=2.55">
+    <xacro:if value="${not python.isinstance(prefix, str) or not python.isinstance(parent, str)}">
+      ${xacro.fatal('prefix and parent must be strings; quote boolean-like Xacro literals, for example prefix=&quot;\'true\'&quot;')}
+    </xacro:if>
+    <xacro:if value="${python.isinstance(mass_kg, bool)}">
+      ${xacro.fatal('mass_kg must be a number, not a boolean')}
+    </xacro:if>
+    <xacro:property name="total_mass" value="${float(mass_kg)}"/>
+    <xacro:if value="${not math.isfinite(total_mass) or total_mass &lt;= 0}">
+      ${xacro.fatal('mass_kg must be finite and greater than zero')}
+    </xacro:if>
+    <xacro:if value="${str(include_robot_qc).lower() not in ('true', 'false')}">
+      ${xacro.fatal('include_robot_qc must be true or false')}
+    </xacro:if>
+    <xacro:property name="catalog" value="${xacro.load_yaml('$(find onrobot_vgp20)/config/stock.yaml')}"/>
+    <xacro:property name="config" value="${catalog['complete' if str(include_robot_qc).lower() == 'true' else 'tool_only']}"/>
+    <xacro:property name="mass" value="${config['unit_inertial']}"/>
+    <xacro:property name="tensor" value="${mass['inertia_kg_m2']}"/>
+    <xacro:if value="${not python.all(math.isfinite(total_mass*tensor[i][j]) for i in range(3) for j in range(3)) or not python.all(total_mass*tensor[i][i] > 0 for i in range(3))}">
+      ${xacro.fatal('mass_kg must produce finite, positive inertia values')}
+    </xacro:if>
+    <!-- Subnormal products can round away the shape of an otherwise valid tensor. -->
+    <xacro:if value="${not python.all(tensor[i][j] == 0 or math.fabs(total_mass*tensor[i][j]) >= 2.2250738585072014e-308 for i in range(3) for j in range(3))}">
+      ${xacro.fatal('mass_kg is too small to preserve the inertia tensor')}
+    </xacro:if>
+    <link name="${prefix}vgp20_mount"/>
+    <xacro:if value="${parent != ''}">
+      <joint name="${prefix}vgp20_mount_joint" type="fixed">
+        <parent link="${parent}"/><child link="${prefix}vgp20_mount"/>
+        <origin xyz="${origin_xyz}" rpy="${origin_rpy}"/>
+      </joint>
+    </xacro:if>
+    <link name="${prefix}vgp20_body">
+      <inertial>
+        <origin xyz="${' '.join(str(v) for v in mass['center_m'])}"/>
+        <mass value="${total_mass}"/>
+        <inertia ixx="${total_mass*tensor[0][0]}" ixy="${total_mass*tensor[0][1]}" ixz="${total_mass*tensor[0][2]}"
+                 iyy="${total_mass*tensor[1][1]}" iyz="${total_mass*tensor[1][2]}" izz="${total_mass*tensor[2][2]}"/>
+      </inertial>
+      <xacro:vgp20_parts parts="${config['parts']}" prefix="'${prefix}'"/>
+    </link>
+    <joint name="${prefix}vgp20_body_joint" type="fixed">
+      <parent link="${prefix}vgp20_mount"/><child link="${prefix}vgp20_body"/>
+    </joint>
+    <xacro:vgp20_frames frames="${catalog['frames']}" prefix="'${prefix}'"/>
+  </xacro:macro>
+</robot>

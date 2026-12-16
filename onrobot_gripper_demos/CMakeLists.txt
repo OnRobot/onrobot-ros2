@@ -2,11 +2,18 @@ cmake_minimum_required(VERSION 3.8)
 project(onrobot_gripper_demos)
 
 find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
 
-install(DIRECTORY doc launch DESTINATION share/${PROJECT_NAME}
+ament_python_install_package(${PROJECT_NAME})
+
+install(DIRECTORY doc launch rviz urdf DESTINATION share/${PROJECT_NAME}
   PATTERN "__pycache__" EXCLUDE
   PATTERN "*.pyc" EXCLUDE)
 install(FILES README.md DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/rg2ft_wrench_markers.py
+  DESTINATION lib/${PROJECT_NAME} RENAME rg2ft_wrench_markers)
+install(PROGRAMS scripts/imu_gripper_pose.py
+  DESTINATION lib/${PROJECT_NAME} RENAME imu_gripper_pose)
 install(PROGRAMS scripts/measure_realtime_ros_path.py
   DESTINATION lib/${PROJECT_NAME}
   RENAME measure_realtime_ros_path)

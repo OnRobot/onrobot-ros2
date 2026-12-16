@@ -10,9 +10,14 @@ Available Xacro options are:
 
 - `fingertip_orientation:=inwards|outwards`
 - `fingertip_material:=standard|x|50_standard|50_x|100_standard|100_x`
+- `robot_side_qc:=true|false`
 
 The package contains simplified and detailed mesh Xacros. The installed
 control launch uses the detailed model.
+The normal Quick Changer assembly is the default. Set `robot_side_qc:=false`
+to remove its robot-side half while retaining the tool-side housing. The fixed
+`tool_side_qc_mount` frame is 13.6 mm along `base_link` +Z. The seating
+shoulder and visual source use their original, separate datums.
 
 ## Control
 

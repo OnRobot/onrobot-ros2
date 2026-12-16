@@ -1,0 +1,36 @@
+# Stock geometry in metres/radians. Tip friction values are simulation assumptions.
+schema_version: 1
+models:
+  3fg15:
+    default_position: 2
+    default_tip: 13_silicone
+    finger_length_m: 0.049
+    finger_height_m: 0.030
+    pivot_radius_m: 0.030
+    mounting_step_m: 0.009
+    visual_angle_offset_rad: 2.84488898038469
+    native_open_angle_rad: 0.0
+    # Carrier contact from CAD, retaining 0.05 mm clearance.
+    visual_closing_angles_rad: {'1': -0.05177, '2': -0.02691, '3': 0.02225}
+    tips:
+      # Nominal 13 mm silicone tip: CAD contact diameter is 13.5 mm.
+      13_silicone: {diameter_m: 0.0135, mesh: Ø13_silicone_fingertip_link, friction: 0.4, collision_z_m: -0.041, collision_length_m: 0.030}
+      165_silicone: {diameter_m: 0.0165, mesh: Ø165_silicone_fingertip_link, friction: 0.4, collision_z_m: -0.0425, collision_length_m: 0.027}
+      13_steel: {diameter_m: 0.013, mesh: Ø13_steel_fingertip_link, friction: 0.15, collision_z_m: -0.0415, collision_length_m: 0.025}
+      10_steel: {diameter_m: 0.010, mesh: Ø10_steel_fingertip_link, friction: 0.15, collision_z_m: -0.0415, collision_length_m: 0.025}
+      # The smooth steel mesh approximates the knurled surface.
+      knurled: {diameter_m: 0.013, mesh: Ø13_steel_fingertip_link, friction: 0.6, collision_z_m: -0.0415, collision_length_m: 0.025}
+  3fg25:
+    default_position: 3
+    default_tip: silicone
+    finger_length_m: 0.0426
+    finger_height_m: 0.030
+    pivot_radius_m: 0.037
+    mounting_step_m: 0.012
+    visual_angle_offset_rad: 2.70526
+    native_open_angle_rad: 0.08726646259971647
+    visual_closing_angles_rad: {'1': 0.0, '2': 0.0, '3': 0.0}
+    tips:
+      silicone: {diameter_m: 0.0165, mesh: Ø165_silicone_fingertip_link, friction: 0.4, collision_z_m: -0.0425, collision_length_m: 0.027}
+      steel: {diameter_m: 0.013, mesh: Ø13_steel_fingertip_link, friction: 0.15, collision_z_m: -0.0415, collision_length_m: 0.025}
+      knurled: {diameter_m: 0.013, mesh: Ø13_steel_fingertip_link, friction: 0.6, collision_z_m: -0.0415, collision_length_m: 0.025}

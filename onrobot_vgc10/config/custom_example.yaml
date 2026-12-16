@@ -1,0 +1,13 @@
+schema_version: 1
+model: vgc10
+units: {length: m, angle: rad}
+mount: body
+adapter_rotation_deg: 0
+cups:
+  - name: front
+    size_mm: 30
+    port: a_left
+  - name: rear
+    size_mm: 15
+    port: b_right
+    extension_m: 0.05

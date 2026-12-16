@@ -1,5 +1,21 @@
 <?xml version="1.0"?>
 <library path="onrobot_gripper_rviz">
+  <class name="onrobot_gripper_rviz_plugins/Vgp20ControlPanel"
+         type="onrobot_gripper_rviz_plugins::Vgp20ControlPanel" base_class_type="rviz_common::Panel">
+    <description>VGP20 four-channel vacuum control and received telemetry.</description>
+  </class>
+  <class name="onrobot_gripper_rviz_plugins/VacuumControlPanel"
+    type="onrobot_gripper_rviz_plugins::VacuumControlPanel" base_class_type="rviz_common::Panel">
+    <description>Explicit vacuum channel commands and live measurements for VG10 and VGC10.</description>
+  </class>
+  <class name="onrobot_gripper_rviz_plugins/SynchronizedRobotModel"
+    type="onrobot_gripper_rviz_plugins::SynchronizedRobotModel" base_class_type="rviz_common::Display">
+    <description>Robot model with all links drawn at the same transform time.</description>
+  </class>
+  <class name="onrobot_gripper_rviz_plugins/Rg2FtSensorPanel"
+    type="onrobot_gripper_rviz_plugins::Rg2FtSensorPanel" base_class_type="rviz_common::Panel">
+    <description>RG2-FT fingertip readings, tare, proximity offsets and the IMU view reference.</description>
+  </class>
   <class
     name="onrobot_gripper_rviz_plugins/GripperControlPanel"
     type="onrobot_gripper_rviz_plugins::GripperControlPanel"

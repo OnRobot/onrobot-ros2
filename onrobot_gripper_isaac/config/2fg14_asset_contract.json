@@ -254,7 +254,7 @@
     "stiffness": 40000,
     "damping": 900,
     "armature_kg": 5.0625,
-    "dynamics_basis": "Provisional joint-space conditioning: 2FG7's assumed 1 kg scaled by firmware gear ratio squared (16 / (64 / 9))^2. Shared rotor inertia is not measured. Damping approximates 2 sqrt(stiffness * armature); firmware control-loop dynamics are separate.",
+    "dynamics_basis": "Provisional joint-space conditioning, not measured motor inertia. Damping approximates 2 sqrt(stiffness * armature); firmware command slew and control-loop dynamics are separate.",
     "physx_single_drive_force_n": 560,
     "nominal_grip_force_reference_n": 280,
     "force_mapping_basis": "For symmetric opposed translation, leader generalized force equals the sum of jaw normals. Nominal rating-to-jaw mapping remains uncalibrated; the authored ceiling is not measured grip force.",

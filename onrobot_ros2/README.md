@@ -2,8 +2,14 @@
 
 `onrobot_ros2` groups all OnRobot ROS packages: model descriptions, hardware,
 controllers, messages, bringup, RViz, MoveIt, Isaac integration and demos.
-2FG7, 2FG14, RG2 and RG6 are supported; 3FG15 and 3FG25 are included for
-evaluation only.
+The supported grippers are 2FG7, 2FG14, RG2, RG6 and RG2-FT. The 3FG15,
+3FG25 and vacuum tools are included for evaluation. For RG2-FT, use the
+[motion package](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_rg2ft/README.md) or the separate
+[sensor collector](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_rg2ft_sensor/README.md).
+The [HEX E/H collector](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_hex_sensor/README.md) adds evaluation
+force/torque acquisition separately from gripper motion.
+Separate [HEX](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_hex/README.md) and [VGP20](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_vgp20/README.md)
+descriptions add rigid geometry and mounting frames for evaluation.
 
 After installing the Tool API and ROS dependencies and providing the matching
 Isaac assets, build this package and its dependencies with

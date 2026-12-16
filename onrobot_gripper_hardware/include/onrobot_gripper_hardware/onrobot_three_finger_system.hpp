@@ -1,7 +1,7 @@
 #pragma once
 
-#include <atomic>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -11,22 +11,24 @@
 #include <vector>
 
 #include <hardware_interface/system_interface.hpp>
-#include <onrobot_tool_api/three_finger_gripper.hpp>
 #include <onrobot_gripper_msgs/diagnostic_interfaces.hpp>
+#include <onrobot_gripper_msgs/three_finger_interfaces.hpp>
+#include <onrobot_tool_api/three_finger_gripper.hpp>
 #include <rclcpp/macros.hpp>
 
 namespace onrobot_gripper_hardware {
 
 /// ros2_control adapter for controlling 3FG15 and 3FG25 by diameter.
-/// The command joint uses diameter in metres. The separate `finger_angle`
+/// The task GPIO uses diameter in metres. The separate `finger_angle`
 /// state converts device feedback to the URDF joint angle for visualization.
-/// Custom state interfaces report the current external diameter limits in metres.
+/// Custom state interfaces report the current external diameter limits in
+/// metres.
 class OnRobotThreeFingerSystem final
     : public hardware_interface::SystemInterface {
 public:
   RCLCPP_SHARED_PTR_DEFINITIONS(OnRobotThreeFingerSystem)
   ~OnRobotThreeFingerSystem() override;
-  /// @brief Validate the 3FG model, joints and hardware parameters.
+  /// @brief Validate the 3FG model, task GPIO, physical joint and parameters.
   ///
   /// Reads the supplied hardware description without connecting. Returns ERROR
   /// for unsupported models or invalid configuration. 3FG support is for
@@ -45,24 +47,37 @@ public:
   /// These interfaces do not provide realtime control.
   std::vector<hardware_interface::CommandInterface>
   export_command_interfaces() override;
-  /// @brief Connect to the 3FG and check the configured fingertip position.
+  /// @brief Connect and check or update the selected finger settings.
   ///
   /// Returns ERROR on connection or initial-state failure, including a
-  /// fingertip-position mismatch. Unavailable diagnostics produce a warning
+  /// rejected mismatch or failed update. Updates require an idle unloaded
+  /// device and verified readback. Unavailable diagnostics produce a warning
   /// without failing configuration.
   hardware_interface::CallbackReturn
   on_configure(const rclcpp_lifecycle::State &) override;
   /// @brief Stop earlier motion and start the communication worker.
   ///
-  /// Reads the current diameter and initializes the target from it. Returns
-  /// ERROR without a configured gripper or if activation communication fails.
+  /// Checks or updates finger settings again under the configured policy, reads
+  /// the current diameter
+  /// and initializes the target from it. Returns ERROR if configuration,
+  /// connection or activation communication fails.
   hardware_interface::CallbackReturn
   on_activate(const rclcpp_lifecycle::State &) override;
   /// @brief Request Stop and join the communication worker.
   ///
-  /// Waits for worker shutdown before returning.
+  /// Waits for worker shutdown and a final Stop before returning. Returns ERROR
+  /// if the final Stop cannot be sent.
   hardware_interface::CallbackReturn
   on_deactivate(const rclcpp_lifecycle::State &) override;
+  /// Stop before releasing motion ownership; discard earlier targets on claim.
+  hardware_interface::return_type
+  perform_command_mode_switch(const std::vector<std::string> &,
+                              const std::vector<std::string> &) override;
+  /// Stop the worker when ros2_control enters an error or shuts down.
+  hardware_interface::CallbackReturn
+  on_error(const rclcpp_lifecycle::State &) override;
+  hardware_interface::CallbackReturn
+  on_shutdown(const rclcpp_lifecycle::State &) override;
   /// @brief Copy cached worker feedback and diagnostics into ROS state.
   ///
   /// Marks unavailable state invalid instead of treating old values as current.
@@ -79,12 +94,19 @@ public:
 
   /// @cond INTERNAL
 private:
+  friend class ThreeFingerSystemTestAccess;
   struct Command {
     double diameter_m{0};
     double force_percent{0};
     uint64_t seq{0};
     bool available{false};
     bool stop{false};
+    onrobot::ThreeFingerGripType grip_type{
+        onrobot::ThreeFingerGripType::External};
+    onrobot::ThreeFingerDiameterCommand operation{
+        onrobot::ThreeFingerDiameterCommand::Move};
+    uint64_t request{0};
+    uint64_t stop_request{0};
   };
   struct State {
     double diameter_m{0};
@@ -95,6 +117,10 @@ private:
     double maximum_external_diameter_m{0};
     uint16_t fingertip_position{0};
     std::chrono::steady_clock::time_point stamp{};
+    uint64_t sample_sequence{0};
+    bool busy{false};
+    bool grip_detected{false};
+    std::array<double, onrobot_gripper_msgs::three_finger::StateCount> extra{};
     onrobot::ThreeFingerDiagnostics diagnostics{};
     std::chrono::steady_clock::time_point diagnostics_stamp{};
     uint64_t diagnostics_sequence{0};
@@ -103,6 +129,7 @@ private:
     bool velocity_valid{false};
   };
   bool parseParameters();
+  void reconcileConfiguration();
   bool hasCommand(const hardware_interface::ComponentInfo &,
                   const std::string &) const;
   bool hasState(const hardware_interface::ComponentInfo &,
@@ -111,8 +138,8 @@ private:
   void publishState(const onrobot::ThreeFingerState &);
   void publishDiagnostics(const onrobot::ThreeFingerDiagnostics &);
   void invalidate() noexcept;
-  void requestStop() noexcept;
-  void stopWorker() noexcept;
+  void requestStop(uint64_t sequence = 0) noexcept;
+  bool stopWorker() noexcept;
 
   hardware_interface::HardwareInfo m_info;
   std::unique_ptr<onrobot::ThreeFingerGripper> m_gripper;
@@ -155,10 +182,22 @@ private:
   double m_urdfFingerAngleOffset{2.70526};
   double m_urdfFingerAngleMinimum{0.0};
   double m_urdfFingerAngleMaximum{2.70526};
+  double m_minimumCenterDiameter{0.0};
   int m_expectedFingertipPosition{3};
+  onrobot::ThreeFingerSettings m_requestedFingerSettings;
+  onrobot::ConfigurationMismatchPolicy m_configurationPolicy{
+      onrobot::ConfigurationMismatchPolicy::Update};
+  bool m_hasRequestedFingerSettings{false};
   double m_lastRejectedDiameterCommand{0};
   bool m_hasRejectedDiameterCommand{false};
   bool m_hasForceCommand{false};
+  bool m_hasExtendedCommands{false}, m_claimed{false}, m_explicitClaim{false};
+  double m_seenRequest{0}, m_seenStop{0};
+  std::array<double, onrobot_gripper_msgs::three_finger::CommandCount>
+      m_extraCommands{};
+  std::array<double, onrobot_gripper_msgs::three_finger::StateCount>
+      m_extraStates{};
+  std::atomic_bool m_ioFault{false}, m_stopPending{false};
   std::array<double, onrobot_gripper_msgs::kDiagnosticInterfaceCount>
       m_diagnosticStates{};
   std::mutex m_commandMutex;

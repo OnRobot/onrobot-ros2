@@ -50,12 +50,13 @@ docker exec onrobot-demo /onrobot-entrypoint.sh ros2 control list_controllers
 docker exec onrobot-demo /onrobot-entrypoint.sh \
   ros2 action send_goal /gripper_controller/gripper_cmd \
   control_msgs/action/ParallelGripperCommand \
-  '{command: {name: [grip_stroke], position: [0.05], effort: [10.0]}}'
+  '{command: {name: [grip_stroke], position: [0.060], effort: [40.0]}}'
 ```
 
-Expect active conventional controllers and a successful action. Select `2fg14`,
-`rg2` or `rg6` for the other parallel grippers. Stop the container with Ctrl+C
-before starting another driver for the same device.
+Check that the conventional controllers are active. The action should report
+`reached_goal: true` and `SUCCEEDED`. The same 60 mm, 40 N example also works
+with `model:=2fg14`, `model:=rg2` or `model:=rg6` on the fake backend.
+Stop the container with Ctrl+C before starting another driver for the same device.
 
 ## Connect real hardware
 

@@ -1,0 +1,158 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="onrobot_rg2ft">
+  <xacro:arg name="enable_sensor_settings" default="false"/>
+  <xacro:arg name="backend" default="real"/>
+  <xacro:arg name="fake_motion_mode" default="auto"/>
+  <xacro:arg name="isaac_state_timeout_ms" default="250"/>
+  <xacro:arg name="host" default="127.0.0.1"/>
+  <xacro:arg name="port" default="502"/>
+  <xacro:arg name="realtime_update_rate_hz" default="50"/>
+  <xacro:arg name="connect_timeout_ms" default="1000"/>
+  <xacro:arg name="read_timeout_ms" default="1000"/>
+  <xacro:arg name="motion_feedback_timeout_ms" default="500"/>
+  <xacro:arg name="write_timeout_ms" default="1000"/>
+  <xacro:arg name="prefix" default=""/>
+  <xacro:arg name="frame_prefix" default=""/>
+  <xacro:property name="prefix" value="$(arg prefix)"/>
+  <xacro:include filename="onrobot_rg2ft_macro.xacro"/>
+  <xacro:onrobot_rg2ft prefix="${prefix}" robot_side_qc="$(arg robot_side_qc)"/>
+  <ros2_control name="${prefix}OnRobotRG2FTSystem" type="system">
+    <hardware>
+      <xacro:if value="${'$(arg backend)' == 'real'}">
+        <plugin>onrobot_gripper_hardware/OnRobotRgSystem</plugin>
+      </xacro:if>
+      <xacro:if value="${'$(arg backend)' == 'fake'}">
+        <plugin>onrobot_gripper_hardware/OnRobotParallelGripperFakeSystem</plugin>
+        <param name="fake_motion_mode">$(arg fake_motion_mode)</param>
+        <param name="fake_task_min_m">0</param>
+        <param name="fake_task_max_m">0.100</param>
+        <param name="visual_finger_joint_upper_rad">1.1881</param>
+      </xacro:if>
+      <xacro:if value="${'$(arg backend)' == 'isaac'}">
+        <plugin>onrobot_gripper_hardware/OnRobotIsaacConventionalSystem</plugin>
+        <param name="isaac_conventional_configuration">standard_rg2ft</param>
+        <param name="isaac_state_timeout_ms">$(arg isaac_state_timeout_ms)</param>
+        <param name="task_min_m">0</param><param name="task_max_m">0.100</param>
+        <param name="physical_min_m">0</param><param name="physical_max_m">1.1881</param>
+      </xacro:if>
+      <param name="enable_sensor_settings">$(arg enable_sensor_settings)</param>
+      <param name="model">rg2ft</param>
+      <param name="prefix">$(arg frame_prefix)${prefix}</param>
+      <param name="transport">tcp</param>
+      <param name="host">$(arg host)</param>
+      <param name="port">$(arg port)</param>
+      <param name="slave_id">65</param>
+      <param name="connect_timeout_ms">$(arg connect_timeout_ms)</param>
+      <param name="read_timeout_ms">$(arg read_timeout_ms)</param>
+      <param name="motion_feedback_timeout_ms">$(arg motion_feedback_timeout_ms)</param>
+      <param name="write_timeout_ms">$(arg write_timeout_ms)</param>
+      <param name="safe_width_min_mm">0</param>
+      <param name="safe_width_max_mm">100</param>
+      <param name="default_force_n">10</param>
+      <param name="realtime_update_rate_hz">$(arg realtime_update_rate_hz)</param>
+      <param name="realtime_command_timeout_ms">150</param>
+    </hardware>
+            <gpio name="${prefix}grip_stroke">
+              <command_interface name="position"/><command_interface name="effort"/>
+              <command_interface name="realtime_mode"/>
+              <command_interface name="realtime_task_position"/>
+              <command_interface name="realtime_mechanism_angular_velocity"/>
+              <command_interface name="realtime_force"/>
+              <command_interface name="realtime_command_sequence"/>
+              <command_interface name="fault_recovery_command_sequence"/>
+              <command_interface name="stop_command_sequence"/>
+              <command_interface name="conventional_command_sequence"/>
+              <state_interface name="position"/><state_interface name="velocity"/>
+              <state_interface name="effort"/>
+              <state_interface name="task_position_valid"/>
+              <state_interface name="force_valid"/><state_interface name="busy"/>
+              <state_interface name="grip_detected"/><state_interface name="active_mode"/>
+              <state_interface name="safety_status_valid"/>
+              <state_interface name="safety_1_pushed"/><state_interface name="safety_1_triggered"/>
+              <state_interface name="safety_2_pushed"/><state_interface name="safety_2_triggered"/>
+              <state_interface name="safety_dc_error"/>
+              <state_interface name="connection_state"/>
+              <state_interface name="faulted"/><state_interface name="fault_code"/>
+              <state_interface name="firmware_qualification"/>
+              <state_interface name="sample_sequence"/><state_interface name="sample_age"/>
+              <state_interface name="requested_command_sequence"/>
+              <state_interface name="applied_command_sequence"/>
+              <state_interface name="realtime_stop_ack_sequence"/>
+              <state_interface name="successful_cycles"/>
+              <state_interface name="failed_cycles"/><state_interface name="missed_deadlines"/>
+              <state_interface name="watchdog_stops"/><state_interface name="reconnects"/><state_interface name="last_cycle_duration"/>
+              <state_interface name="fault_recovery_command_sequence_ack"/>
+              <state_interface name="fault_recovery_command_admission"/>
+              <state_interface name="fault_recovery_protocol_version"/>
+              <state_interface name="fault_recovery_ready"/>
+              <state_interface name="fault_recovery_active_sequence"/>
+              <state_interface name="fault_recovery_result_sequence"/>
+              <state_interface name="fault_recovery_result"/>
+              <state_interface name="fault_recovery_result_code"/>
+              <state_interface name="fault_recovery_safety_required"/>
+              <state_interface name="minimum_task_aperture"/><state_interface name="maximum_task_aperture"/>
+              <state_interface name="diagnostic_status_valid"/>
+              <state_interface name="diagnostic_identity_valid" />
+              <state_interface name="diagnostic_product_code" />
+              <state_interface name="diagnostic_firmware_major" />
+              <state_interface name="diagnostic_firmware_minor" />
+              <state_interface name="diagnostic_firmware_build" />
+              <state_interface name="diagnostic_board_revisions_valid" />
+              <state_interface name="diagnostic_product_revision" />
+              <state_interface name="diagnostic_hardware_revision" />
+              <state_interface name="diagnostic_pcb_revision" />
+              <state_interface name="diagnostic_firmware_crc_valid" />
+              <state_interface name="diagnostic_firmware_crc" />
+              <state_interface name="diagnostic_firmware_source_valid" />
+              <state_interface name="diagnostic_firmware_git_word_0" />
+              <state_interface name="diagnostic_firmware_git_word_1" />
+              <state_interface name="diagnostic_firmware_git_word_2" />
+              <state_interface name="diagnostic_firmware_git_word_3" />
+              <state_interface name="diagnostic_firmware_git_word_4" />
+              <state_interface name="diagnostic_raw_status"/>
+              <state_interface name="diagnostic_busy"/>
+              <state_interface name="diagnostic_grip_detected"/>
+              <state_interface name="diagnostic_sample_sequence"/>
+              <state_interface name="diagnostic_age"/>
+              <state_interface name="diagnostic_command_force"/>
+              <state_interface name="diagnostic_command_force_valid"/>
+              <state_interface name="diagnostic_measured_force"/>
+              <state_interface name="diagnostic_measured_force_valid"/>
+              <state_interface name="diagnostic_force_provenance"/>
+              <state_interface name="diagnostic_motor_voltage"/>
+              <state_interface name="diagnostic_motor_current"/>
+              <state_interface name="diagnostic_temperature"/>
+              <state_interface name="diagnostic_realtime_linear_velocity"/>
+              <state_interface name="diagnostic_realtime_angular_velocity"/>
+              <state_interface name="diagnostic_realtime_force"/>
+              <state_interface name="diagnostic_supply_power"/>
+              <state_interface name="diagnostic_maximum_force"/>
+              <state_interface name="diagnostic_maximum_realtime_force"/>
+              <state_interface name="diagnostic_statistics_valid"/>
+              <state_interface name="diagnostic_conventional_grip_on_time"/>
+              <state_interface name="diagnostic_power_cycles"/>
+              <state_interface name="diagnostic_conventional_grip_cycles"/>
+              <state_interface name="diagnostic_grip_detected_count"/>
+              <state_interface name="diagnostic_realtime_grip_on_time"/>
+              <state_interface name="diagnostic_rg_fingertip_offset_mm"/>
+              <state_interface name="diagnostic_rg_depth_acceleration_mm_s2"/>
+              <state_interface name="diagnostic_rg_depth_speed_mm_s"/>
+              <state_interface name="diagnostic_rg_actual_depth_mm"/>
+              <state_interface name="diagnostic_rg_actual_relative_depth_mm"/>
+              <state_interface name="diagnostic_rg_mechanism_angle_rad"/>
+              <state_interface name="diagnostic_rg_legacy_angular_velocity_rad_s"/>
+              <state_interface name="diagnostic_rg_actual_width_mm"/>
+              <state_interface name="diagnostic_rg_voltage_5v_v"/>
+              <state_interface name="diagnostic_rg_safety_24v_v"/>
+              <state_interface name="diagnostic_rg_plug_24v_v"/>
+              <state_interface name="diagnostic_rg_width_with_fingertip_mm"/>
+              <state_interface name="diagnostic_rg_error_code"/>
+            </gpio>
+            <joint name="${prefix}right_outer_proximal_finger_joint">
+              <state_interface name="position"/><state_interface name="velocity"/>
+              <state_interface name="measured_angular_position"/>
+              <state_interface name="measured_angular_velocity"/>
+              <state_interface name="position_valid"/><state_interface name="velocity_valid"/>
+            </joint>
+  </ros2_control>
+</robot>

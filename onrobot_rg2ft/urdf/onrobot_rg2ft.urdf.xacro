@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="onrobot_rg2ft">
+  <xacro:arg name="prefix" default=""/>
+  <xacro:include filename="onrobot_rg2ft_macro.xacro"/>
+  <xacro:onrobot_rg2ft prefix="$(arg prefix)" robot_side_qc="$(arg robot_side_qc)"/>
+</robot>

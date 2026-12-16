@@ -1,0 +1,15 @@
+schema_version: 1
+kind: standard
+name: 2fg14_standard_outward
+revision: 1
+model: 2fg14
+mounting: outward
+fingertip: standard_silicone
+planning_profile: ../planning_profiles/2fg14.yaml
+internal_contact_offsets: {left: 0.033, right: 0.033}
+resources:
+  body: ../../../onrobot_2fg14/meshes/base_link.dae
+  body_collision: ../../../onrobot_2fg14/meshes/base_link.STL
+  finger_base: ../../../onrobot_2fg14/meshes/finger_base_link.STL
+  fingertip_visual: ../../../onrobot_2fg14/meshes/fingertip_link.dae
+  fingertip_collision: ../../../onrobot_2fg14/meshes/fingertip_link.STL

@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import signal
@@ -15,15 +16,27 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-MODELS = ('2fg7', '2fg14', 'rg2', 'rg6')
+MODELS = ('2fg7', '2fg14', 'rg2', 'rg6', '3fg15', '3fg25', 'rg2ft')
 DESCRIPTION_FILES = {
     model: f'realmesh_onrobot_{model}.urdf.xacro' for model in MODELS
 }
+DESCRIPTION_FILES['rg2ft'] = 'onrobot_rg2ft.urdf.xacro'
 TOPIC_SUFFIXES = (
     'joint_states',
     'gripper_state_broadcaster/state',
     'realtime_controller/state',
     'parallel_gripper_limit_broadcaster/values',
+    'diagnostics',
+)
+RG2FT_TOPIC_SUFFIXES = TOPIC_SUFFIXES + (
+    'rg2ft/state', 'rg2ft/imu_state', 'rg2ft/imu', 'rg2ft/sensor_settings',
+    'rg2ft/left_force_torque', 'rg2ft/right_force_torque',
+)
+THREE_FINGER_TOPIC_SUFFIXES = (
+    'joint_states',
+    'gripper_state_broadcaster/state',
+    'diameter_controller/state',
+    'three_finger_limit_broadcaster/values',
     'diagnostics',
 )
 QOS_OVERRIDE = {
@@ -32,6 +45,9 @@ QOS_OVERRIDE = {
     'history': 'keep_last',
     'depth': 100,
 }
+_RECORDING_GRACEFUL_TIMEOUT = 10.0
+_RECORDING_FORCE_TIMEOUT = 3.0
+_PROCESS_GROUP_POLL_INTERVAL = 0.05
 
 
 def _utc_now() -> str:
@@ -55,6 +71,14 @@ def _namespace(value: str) -> str:
 
 def _topic(namespace: str, suffix: str) -> str:
     return f'{namespace}/{suffix}' if namespace else f'/{suffix}'
+
+
+def _topic_suffixes(model: str) -> tuple[str, ...]:
+    """Select the model's state streams without including command topics."""
+    if model == 'rg2ft':
+        return RG2FT_TOPIC_SUFFIXES
+    return (THREE_FINGER_TOPIC_SUFFIXES if model in ('3fg15', '3fg25')
+            else TOPIC_SUFFIXES)
 
 
 def _write_qos_profile_overrides(path: Path, topics: list[str]) -> None:
@@ -132,18 +156,23 @@ def _git_identity(root: Path, label: str) -> dict[str, object]:
     if not root.is_dir():
         return {'status': 'unknown', 'reason': f'{label} checkout not found'}
     try:
+        top = subprocess.run(
+            ['git', '--no-optional-locks', '-C', str(root), 'rev-parse', '--show-toplevel'],
+            check=True, capture_output=True, text=True, timeout=5).stdout.strip()
+        if not top or Path(top).resolve() != root.resolve():
+            return {'status': 'unknown', 'reason': f'{label} path is not a checkout root'}
         revision = subprocess.run(
-            ['git', '-C', str(root), 'rev-parse', 'HEAD'], check=True,
+            ['git', '--no-optional-locks', '-C', str(root), 'rev-parse', 'HEAD'], check=True,
             capture_output=True, text=True, timeout=5).stdout.strip()
         state = subprocess.run(
-            ['git', '-C', str(root), 'status', '--porcelain=v1',
+            ['git', '--no-optional-locks', '-C', str(root), 'status', '--porcelain=v1',
              '--untracked-files=all'],
             check=True, capture_output=True, text=True, timeout=5).stdout
         diff = subprocess.run(
-            ['git', '-C', str(root), 'diff', '--binary', 'HEAD'],
+            ['git', '--no-optional-locks', '-C', str(root), 'diff', '--binary', 'HEAD'],
             check=True, capture_output=True, timeout=15).stdout
         untracked = subprocess.run(
-            ['git', '-C', str(root), 'ls-files', '--others',
+            ['git', '--no-optional-locks', '-C', str(root), 'ls-files', '--others',
              '--exclude-standard', '-z'], check=True, capture_output=True,
             timeout=10).stdout.split(b'\0')
     except (OSError, subprocess.SubprocessError) as error:
@@ -235,15 +264,18 @@ def _tool_api_identity() -> dict[str, object]:
         'source': _git_identity(checkout, 'Tool API'),
         'debian_packages': {},
     }
-    for package in ('libonrobot-tool-api0', 'libonrobot-tool-api-dev'):
+    # Older runtime packages can coexist with the current SONAME package.
+    # Record installed identities; a leftover dpkg config entry is not installed.
+    for package in ('libonrobot-tool-api1', 'libonrobot-tool-api0',
+                    'libonrobot-tool-api-dev'):
         try:
             result = subprocess.run(
-                ['dpkg-query', '-W', '-f=${Version}', package], check=True,
+                ['dpkg-query', '-W', '-f=${db:Status-Status}\t${Version}', package], check=True,
                 capture_output=True, text=True, timeout=5)
         except (OSError, subprocess.SubprocessError):
             continue
-        version = result.stdout.strip()
-        if version:
+        status, separator, version = result.stdout.strip().partition('\t')
+        if separator and status == 'installed' and version:
             identity['debian_packages'][package] = version
     if not identity['debian_packages']:
         identity['debian_packages'] = {'status': 'unknown'}
@@ -414,7 +446,7 @@ def _bag_state_stream_identity(bag: Path, topics: list[str]) -> dict[str, object
 
 
 def _recording_error(bag: Path, counts: dict[str, int],
-                     namespace: str) -> str | None:
+                     namespace: str, model: str = '2fg7') -> str | None:
     """Return a failure reason when rosbag did not produce usable state."""
     if not (bag / 'metadata.yaml').is_file():
         return 'rosbag2 did not write metadata.yaml'
@@ -424,21 +456,78 @@ def _recording_error(bag: Path, counts: dict[str, int],
         _topic(namespace, 'joint_states'),
         _topic(namespace, 'gripper_state_broadcaster/state'),
     )
+    if model in ('3fg15', '3fg25'):
+        required += (_topic(namespace, 'diameter_controller/state'),)
     missing = [topic for topic in required if counts.get(topic, 0) <= 0]
     if missing:
         return 'required state topics have no samples: ' + ', '.join(missing)
     return None
 
 
-def _signal_recording(process: subprocess.Popen[bytes], signum: int) -> None:
-    """Stop ros2 bag through its process group, tolerating an early exit."""
-    if process.poll() is not None:
-        return
+def _recording_group_exists(process_group_id: int) -> bool:
+    """Check only the recorder's group; do not inspect unrelated processes."""
+    if process_group_id <= 1 or process_group_id == os.getpgrp():
+        raise ValueError('recorder must have its own process group')
     try:
-        os.killpg(os.getpgid(process.pid), signum)
+        os.killpg(process_group_id, 0)
     except ProcessLookupError:
-        # The recorder can finish between poll() and killpg().
-        return
+        return False
+    except OSError:
+        # If the group exists but cannot be inspected, treat cleanup as pending.
+        return True
+
+    # A group containing only unreaped descendants can also remain visible.
+    # Conservatively report incomplete cleanup until their parent reaps them.
+    return True
+
+
+def _signal_recording(process_group_id: int, signum: int) -> bool:
+    """Signal only the dedicated session created for the recorder process."""
+    if not _recording_group_exists(process_group_id):
+        return False
+    try:
+        os.killpg(process_group_id, signum)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def _wait_for_recording_shutdown(
+        process: subprocess.Popen[bytes], process_group_id: int,
+        timeout: float) -> bool:
+    """Wait at most ``timeout`` for the leader and its group to disappear."""
+    deadline = time.monotonic() + max(0.0, timeout)
+    while True:
+        process.poll()
+        group_running = _recording_group_exists(process_group_id)
+        if process.returncode is not None and not group_running:
+            return True
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.0:
+            return False
+        interval = min(_PROCESS_GROUP_POLL_INTERVAL, remaining)
+        if process.returncode is None:
+            try:
+                process.wait(timeout=interval)
+            except subprocess.TimeoutExpired:
+                pass
+        else:
+            time.sleep(interval)
+
+
+def _stop_recording(process: subprocess.Popen[bytes], process_group_id: int
+                    ) -> tuple[bool, bool]:
+    """Gracefully stop the group, then bound forced cleanup if it stalls."""
+    _signal_recording(process_group_id, signal.SIGTERM)
+    if _wait_for_recording_shutdown(
+            process, process_group_id, _RECORDING_GRACEFUL_TIMEOUT):
+        return False, True
+
+    forced = _signal_recording(process_group_id, signal.SIGKILL)
+    complete = _wait_for_recording_shutdown(
+        process, process_group_id, _RECORDING_FORCE_TIMEOUT)
+    return forced, complete
 
 
 def main() -> int:
@@ -448,6 +537,8 @@ def main() -> int:
     parser.add_argument('--namespace', default='')
     parser.add_argument('--backend', choices=('real', 'fake', 'isaac'),
                         default='real')
+    parser.add_argument('--use-sim-time', action='store_true',
+                        help='timestamp the bag with /clock (automatic for Isaac)')
     parser.add_argument('--description-file', type=Path)
     parser.add_argument(
         '--robot-state-publisher-node',
@@ -464,8 +555,8 @@ def main() -> int:
     parser.add_argument('--base-rpy', nargs=3, type=float,
                         default=(0.0, 0.0, 0.0), metavar=('R', 'P', 'Y'))
     args = parser.parse_args()
-    if args.duration is not None and args.duration <= 0.0:
-        parser.error('--duration must be positive')
+    if args.duration is not None and (not math.isfinite(args.duration) or args.duration <= 0.0):
+        parser.error('--duration must be finite and positive')
 
     output = args.output_dir.expanduser().resolve()
     bag = output / 'bag'
@@ -486,13 +577,18 @@ def main() -> int:
                                         'base parent frame')
     publisher_node = args.robot_state_publisher_node or _topic(
         namespace, 'robot_state_publisher')
-    topics = [_topic(namespace, suffix) for suffix in TOPIC_SUFFIXES]
+    topics = [_topic(namespace, suffix) for suffix in _topic_suffixes(args.model)]
     _write_qos_profile_overrides(qos_overrides, topics)
     xml, source, description_capture = _capture_description(
         args.model, args.description_file, args.backend, publisher_node)
     description.write_text(xml, encoding='utf-8')
     state_identity = _state_metadata(
         _topic(namespace, 'gripper_state_broadcaster/state'))
+    command = ['ros2', 'bag', 'record', '-o', str(bag), '--storage', 'mcap',
+               '--qos-profile-overrides-path', str(qos_overrides)]
+    if args.backend == 'isaac' or args.use_sim_time:
+        command.append('--use-sim-time')
+    command.extend(['--topics', *topics])
     started = _utc_now()
     metadata = {
         'schema_version': 1,
@@ -524,75 +620,98 @@ def main() -> int:
         'tool_api_identity': _tool_api_identity(),
         'bag_directory': bag.name,
         'qos_profile_overrides_file': qos_overrides.name,
-        'command': ['ros2', 'bag', 'record', '-o', str(bag),
-                    '--storage', 'mcap',
-                    '--qos-profile-overrides-path', str(qos_overrides),
-                    '--topics', *topics],
+        'command': command,
     }
     metadata_file.write_text(
         json.dumps(metadata, indent=2, sort_keys=True) + '\n',
         encoding='utf-8')
 
-    command = ['ros2', 'bag', 'record', '-o', str(bag), '--storage', 'mcap',
-               '--qos-profile-overrides-path', str(qos_overrides),
-               '--topics', *topics]
-    process = subprocess.Popen(command, start_new_session=True)
-    exit_code = 0
-    intentionally_stopped = False
-    try:
-        if args.duration is None:
-            process.wait()
-        else:
-            deadline = time.monotonic() + args.duration
-            while process.poll() is None and time.monotonic() < deadline:
-                time.sleep(min(0.25, max(0.01, deadline - time.monotonic())))
-            if process.poll() is None:
-                intentionally_stopped = True
-                # ros2 bag's Jazzy recorder installs a SIGTERM handler that
-                # finalizes storage. SIGINT is only a KeyboardInterrupt when
-                # a terminal is attached and can leave an empty MCAP here.
-                _signal_recording(process, signal.SIGTERM)
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                _signal_recording(process, signal.SIGKILL)
-                process.wait()
-    except KeyboardInterrupt:
-        intentionally_stopped = True
-        _signal_recording(process, signal.SIGTERM)
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            _signal_recording(process, signal.SIGKILL)
-            process.wait()
-    finally:
-        exit_code = process.returncode or 0
-        # ros2 bag receives SIGINT/SIGTERM when this wrapper stops it.  That is
-        # a normal completed recording, not a failed bag.  Preserve nonzero
-        # codes from an unexpected recorder failure.
-        if intentionally_stopped and exit_code < 0:
-            exit_code = 0
+    stop_requested = False
 
-    counts, info = _bag_counts(bag)
-    (output / 'bag_info.txt').write_text(info, encoding='utf-8')
-    recording_error = _recording_error(bag, counts, namespace)
-    if recording_error is not None and exit_code == 0:
-        exit_code = 2
-    metadata.update({
-        'status': 'complete' if exit_code == 0 else 'failed',
-        'finished_at': _utc_now(),
-        'record_exit_code': exit_code,
-        'topic_counts': counts,
-        'bag_info_file': 'bag_info.txt',
-        'recorded_state_streams': _bag_state_stream_identity(bag, topics),
-    })
-    if recording_error is not None:
-        metadata['recording_error'] = recording_error
-    metadata_file.write_text(
-        json.dumps(metadata, indent=2, sort_keys=True) + '\n',
-        encoding='utf-8')
-    print(json.dumps(metadata, indent=2, sort_keys=True))
-    return exit_code
+    def request_stop(signum, frame):
+        nonlocal stop_requested
+        stop_requested = True
+
+    previous_sigint = signal.signal(signal.SIGINT, request_stop)
+    try:
+        process = subprocess.Popen(command, start_new_session=True)
+        # The child leads its own session and group, even if it exits first.
+        process_group_id = process.pid
+        intentionally_stopped = False
+        exited_before_stop = False
+        try:
+            deadline = (time.monotonic() + args.duration
+                        if args.duration is not None else None)
+            while True:
+                if stop_requested:
+                    break
+                if process.poll() is not None:
+                    exited_before_stop = True
+                    break
+                remaining = (deadline - time.monotonic()
+                             if deadline is not None else None)
+                if remaining is not None and remaining <= 0.0:
+                    break
+                try:
+                    process.wait(timeout=min(0.25, remaining)
+                                 if remaining is not None else 0.25)
+                except subprocess.TimeoutExpired:
+                    pass
+            intentionally_stopped = not exited_before_stop
+        finally:
+            # Run once, including on unexpected exceptions. SIGINT only sets
+            # the flag, so repeated interrupts cannot restart this cleanup.
+            forced_termination, cleanup_complete = _stop_recording(
+                process, process_group_id)
+
+        exit_code = process.returncode if process.returncode is not None else 2
+        process_errors = []
+        if exited_before_stop:
+            process_errors.append('ros2 bag record exited before it was asked to stop')
+            if exit_code == 0:
+                exit_code = 2
+        if intentionally_stopped and not forced_termination and cleanup_complete \
+                and exit_code in (-signal.SIGINT, -signal.SIGTERM):
+            # rosbag2's SIGTERM handler finalizes storage.
+            exit_code = 0
+        if forced_termination:
+            process_errors.append('recording required forced process-group termination')
+            if exit_code == 0:
+                exit_code = 2
+        if not cleanup_complete:
+            process_errors.append('could not confirm recording process-group cleanup')
+            if exit_code == 0:
+                exit_code = 2
+
+        counts, info = _bag_counts(bag)
+        (output / 'bag_info.txt').write_text(info, encoding='utf-8')
+        recording_error = _recording_error(bag, counts, namespace, args.model)
+        if process_errors:
+            errors = process_errors + ([recording_error] if recording_error is not None else [])
+            recording_error = '; '.join(errors)
+        if recording_error is not None and exit_code == 0:
+            exit_code = 2
+        metadata.update({
+            'status': 'complete' if exit_code == 0 else 'failed',
+            'finished_at': _utc_now(),
+            'record_exit_code': exit_code,
+            'process_cleanup': {
+                'forced_termination': forced_termination,
+                'complete': cleanup_complete,
+            },
+            'topic_counts': counts,
+            'bag_info_file': 'bag_info.txt',
+            'recorded_state_streams': _bag_state_stream_identity(bag, topics),
+        })
+        if recording_error is not None:
+            metadata['recording_error'] = recording_error
+        metadata_file.write_text(
+            json.dumps(metadata, indent=2, sort_keys=True) + '\n',
+            encoding='utf-8')
+        print(json.dumps(metadata, indent=2, sort_keys=True))
+        return exit_code
+    finally:
+        signal.signal(signal.SIGINT, previous_sigint)
 
 
 if __name__ == '__main__':

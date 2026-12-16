@@ -1,11 +1,17 @@
 #pragma once
+#include "onrobot_gripper_hardware/internal_grip_command.hpp"
 #include <onrobot_gripper_msgs/fault_recovery_protocol.hpp>
 
+#include "onrobot_gripper_hardware/command_sequence.hpp"
 #include "onrobot_gripper_hardware/command_stop_gate.hpp"
+#include "onrobot_gripper_hardware/declarative_contact_spans.hpp"
+#include "onrobot_gripper_hardware/unloaded_motion.hpp"
+#include "onrobot_gripper_hardware/unloaded_rg_motion.hpp"
 
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <onrobot_gripper_description/gripper_profile.hpp>
 #include <string>
 #include <vector>
 
@@ -45,6 +51,9 @@ public:
   /// @brief Expose shared motion, Stop and recovery handles for fake hardware.
   std::vector<hardware_interface::CommandInterface::SharedPtr>
   on_export_command_interfaces() override;
+  hardware_interface::return_type perform_command_mode_switch(
+      const std::vector<std::string> &start,
+      const std::vector<std::string> &stop) override;
   /// @brief Initialize a hold at the current simulated position.
   ///
   /// Clears earlier command sequences and velocity targets.
@@ -67,20 +76,30 @@ public:
 
   /// @cond INTERNAL
 private:
+  InternalGripCommand internal_grip_command_;
+  DeclarativeContactSpans contact_spans_;
   onrobot_gripper_msgs::recovery::State recovery_state_;
   bool recovery_lifecycle_active_{false};
   CommandStopGate command_stop_gate_;
+  DeferredRealtimeStop deferred_realtime_stop_;
+  ConventionalCommandClaim conventional_claim_;
   bool hasState(const hardware_interface::ComponentInfo &joint,
                 const std::string &name) const;
   bool hasCommand(const hardware_interface::ComponentInfo &joint,
                   const std::string &name) const;
   void updateDerivedState(double period_s);
   void updateDiagnosticStates();
+  void resetMotion();
+  double rgAngle(double aperture) const;
+  double rgAperture(double angle) const;
+  double advanceRgPosition(double target, double force, double period);
 
   hardware_interface::HardwareInfo info_;
   std::string model_;
   bool is_2fg_{false};
   bool has_effort_{false};
+  hardware_interface::ComponentInfo task_gpio_;
+  std::string task_joint_;
   std::string visual_joint_;
   double task_min_m_{0.0};
   double task_max_m_{0.0};
@@ -91,9 +110,19 @@ private:
   double conventional_min_force_n_{0.0};
   double conventional_max_force_n_{0.0};
   double conventional_default_force_n_{0.0};
+  double conventional_default_speed_percent_{50.0};
   double fake_motion_speed_m_s_{0.0};
+  bool unloaded_motion_enabled_{false};
+  UnloadedMotion unloaded_motion_;
+  UnloadedRgMotion unloaded_rg_motion_;
+  double rg2ft_motion_target_{0.0};
+  bool rg2ft_target_seen_{false};
+  bool rg2ft_position_inhibited_{false};
+  double motion_force_n_{20.0};
+  double motion_speed_percent_{50.0};
   bool fake_stall_{false};
   std::unique_ptr<RgCadKinematics> rg_kinematics_;
+  std::unique_ptr<onrobot_gripper_description::GripperProfile> assembly_profile_;
 
   double position_command_{0.0};
   double effort_command_{0.0};
@@ -111,7 +140,7 @@ private:
   uint64_t last_fault_recovery_sequence_{0};
   bool realtime_active_{false};
   int realtime_mode_{-1};
-  bool force_conventional_command_{false};
+  double conventional_target_{0.0};
 
   double position_state_{0.0};
   double velocity_state_{0.0};
@@ -146,6 +175,7 @@ private:
   double sample_age_state_{0.0};
   double requested_command_sequence_state_{0.0};
   double applied_command_sequence_state_{0.0};
+  double realtime_stop_ack_{0.0};
   double successful_cycles_state_{0.0};
   double failed_cycles_state_{0.0};
   double missed_deadlines_state_{0.0};
